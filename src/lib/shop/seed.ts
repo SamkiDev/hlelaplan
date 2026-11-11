@@ -1,4 +1,4 @@
-import type { CreditEntry, Customer, Product, Sale, Shop, Snapshot } from "./types";
+import { DEFAULT_SETTINGS, type CreditEntry, type Customer, type Product, type Sale, type Shop, type Snapshot } from "./types";
 
 /**
  * Thandi's Spaza Shop: a made-up demo business.
@@ -73,6 +73,7 @@ export function buildSeed(nowDate = new Date()): Snapshot {
     powerAlerts: [],
     audit: [],
     agentEvents: [],
+    settings: { ...DEFAULT_SETTINGS },
     now,
     demoClock: null,
   };

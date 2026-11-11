@@ -52,9 +52,10 @@ export function dueTasks(snap: Snapshot): Task[] {
   const mins = minutesOfDay(snap.now);
   const time = clockTime(snap.now);
   const owner = snap.shop.ownerName;
+  const auth = snap.settings;
 
   // 1. Morning briefing, from 07:00
-  if (mins >= 7 * 60 && mins < 12 * 60 && !doneToday(snap, "morning_briefing")) {
+  if (auth.morningBriefing && mins >= 7 * 60 && mins < 12 * 60 && !doneToday(snap, "morning_briefing")) {
     const low = A.getLowStock(snap);
     const lowCount = (d(low) as unknown[]).length;
     tasks.push({
@@ -78,20 +79,30 @@ export function dueTasks(snap: Snapshot): Task[] {
     });
   }
 
-  // 2. Overdue credit: draft a reminder for the most overdue customer (owner must approve)
-  if (mins >= 7 * 60 && !doneToday(snap, "overdue_credit")) {
+  // 2. Overdue credit: draft a reminder for the most overdue customer.
+  //    The owner approves it, unless she has given HlelaPlan the authority to approve reminders itself.
+  if (auth.overdueReminders && mins >= 7 * 60 && !doneToday(snap, "overdue_credit")) {
     const recentlyReminded = (customerId: string) =>
       snap.reminders.some((r) => r.customerId === customerId && Date.parse(snap.now) - Date.parse(r.createdAt) < 3 * 86_400_000);
     const top = A.creditBook(snap).find((c) => c.overdue && !recentlyReminded(c.customerId));
     if (top) {
+      const selfApprove = auth.autoApproveReminders;
       tasks.push({
         trigger: "overdue_credit",
         label: TRIGGER_LABELS.overdue_credit,
-        reasoning: `${top.name} has owed ${top.balance} for ${top.daysOwing} days (limit ${A.OVERDUE_DAYS}) and hasn't had a reminder.`,
-        grokTask: `${top.name} has owed ${top.balance} for ${top.daysOwing} days. Draft a polite reminder with draft_credit_reminder, show ${owner} the text and ask for approval. Do not approve it yourself.`,
+        reasoning: `${top.name} has owed ${top.balance} for ${top.daysOwing} days (limit ${auth.overdueDays}) and hasn't had a reminder.${selfApprove ? " Authority allows approving reminders without asking." : " Reminders need the owner's OK."}`,
+        grokTask: selfApprove
+          ? `${top.name} has owed ${top.balance} for ${top.daysOwing} days. ${owner} allows you to approve reminders yourself: draft one with draft_credit_reminder, approve it with approve_credit_reminder, then tell ${owner} what you did.`
+          : `${top.name} has owed ${top.balance} for ${top.daysOwing} days. Draft a polite reminder with draft_credit_reminder, show ${owner} the text and ask for approval. Do not approve it yourself.`,
         mock: async (call) => {
           const r = await call("draft_credit_reminder", { customer: top.name });
           if (!r.ok) return `I wanted to draft a reminder for ${top.name}, but: ${r.error}`;
+          if (selfApprove) {
+            const a = await call("approve_credit_reminder", { customer: top.name });
+            if (a.ok) {
+              return `**${top.name}** owes **${top.balance}** and it's been ${top.daysOwing} days. You've allowed me to approve reminders, so I approved this one:\n> ${d(r).text}\n\n_Sending to customers on WhatsApp isn't switched on yet._`;
+            }
+          }
           return `I noticed **${top.name}** owes **${top.balance}** and it's been ${top.daysOwing} days. I drafted a friendly reminder:\n> ${d(r).text}\n\nReply **"Yebo, send it"** to approve. I won't send anything without your OK.`;
         },
       });
@@ -101,7 +112,7 @@ export function dueTasks(snap: Snapshot): Task[] {
   // 3. Power warning, within 2 hours of a (simulated) interruption
   const sched = d(A.getPowerSchedule(snap));
   const minsToOutage = (Date.parse(sched.startsAt) - Date.parse(snap.now)) / 60_000;
-  if (minsToOutage > 0 && minsToOutage <= 120 && !sched.alreadyAlerted && !doneToday(snap, "power_warning")) {
+  if (auth.powerWarnings && minsToOutage > 0 && minsToOutage <= 120 && !sched.alreadyAlerted && !doneToday(snap, "power_warning")) {
     const milk = snap.products.find((p) => p.slug === "milk");
     tasks.push({
       trigger: "power_warning",
@@ -118,7 +129,7 @@ export function dueTasks(snap: Snapshot): Task[] {
   }
 
   // 4. Closing time, from 19:00: cash-up and tomorrow's list, or a nudge if no sales were reported
-  if (mins >= 19 * 60 && !doneToday(snap, "closing_cashup")) {
+  if (auth.closingCashup && mins >= 19 * 60 && !doneToday(snap, "closing_cashup")) {
     // Credit taken during the day doesn't count: the cash-up waits for the owner's end-of-day sales.
     const cashSalesToday = snap.sales.filter((s) => s.source !== "credit" && isSameDay(s.createdAt, snap.now)).length;
     const nudgedRecently = snap.agentEvents.some((e) => e.trigger === "closing_nudge" && isSameDay(e.createdAt, snap.now));
@@ -159,45 +170,63 @@ export function dueTasks(snap: Snapshot): Task[] {
   return tasks;
 }
 
-/** Runs every check that's due and returns the messages it sent. Safe to call often. */
-export async function runAutopilot(store: ShopStore, agent: Agent): Promise<{ events: AgentEvent[]; messages: ChatMessage[] }> {
+/** Which checks are due right now (just the names, so a workflow step can return it). */
+export async function dueTriggers(store: ShopStore): Promise<{ triggers: TriggerId[]; shopTime: string }> {
   const snap = await store.load();
+  return { triggers: dueTasks(snap).map((t) => t.trigger), shopTime: clockTime(snap.now) };
+}
+
+/**
+ * Runs one check if it's still due: claims it (so it can't run twice), lets the agent act,
+ * logs the decision and saves the message. Returns null if there was nothing to do.
+ */
+export async function runAutopilotTask(store: ShopStore, agent: Agent, trigger: TriggerId): Promise<{ event: AgentEvent; message: ChatMessage } | null> {
+  const snap = await store.load();
+  const task = dueTasks(snap).find((t) => t.trigger === trigger);
+  if (!task) return null;
+  // Claim the check first (records only the request id), so two runs at once can't both send it.
+  const { duplicate } = await store.apply(emptyChanges(), `auto:${task.trigger}:${dayKey(snap.now)}`);
+  if (duplicate) return null;
+  const event: AgentEvent = { id: crypto.randomUUID(), trigger: task.trigger, reasoning: task.reasoning, actions: [], createdAt: snap.now };
+
+  const trace: TraceStep[] = [];
+  let text: string;
+  if (agent.name === "grok") {
+    const r = await agent.respond(`[AUTOPILOT, not a message from the owner] ${task.grokTask}`, { store, requestId: `auto:${event.id}` });
+    trace.push(...r.trace);
+    text = r.reply;
+  } else {
+    let n = 0;
+    text = await task.mock(async (tool, input = {}) => {
+      const r = await runTool(store, tool, input, `auto:${event.id}:${n++}`);
+      trace.push({ name: tool, ok: r.ok });
+      return r;
+    });
+  }
+  event.actions = trace.map((t) => t.name);
+  const save = emptyChanges();
+  save.agentEvents.push(event);
+  await store.apply(save);
+  const message: ChatMessage = { id: crypto.randomUUID(), from: "agent", text, trace, proactive: true, createdAt: snap.now };
+  await store.addMessages([message]);
+  return { event, message };
+}
+
+/** Runs every check that's due, one after another. Used without the workflow engine and in tests. */
+export async function runAutopilot(store: ShopStore, agent: Agent): Promise<{ events: AgentEvent[]; messages: ChatMessage[] }> {
+  const { triggers } = await dueTriggers(store);
   const events: AgentEvent[] = [];
   const messages: ChatMessage[] = [];
-
-  for (const task of dueTasks(snap)) {
-    // Claim the check first (records only the request id), so two runs at once can't both send it.
-    const { duplicate } = await store.apply(emptyChanges(), `auto:${task.trigger}:${dayKey(snap.now)}`);
-    if (duplicate) continue;
-    const event: AgentEvent = { id: crypto.randomUUID(), trigger: task.trigger, reasoning: task.reasoning, actions: [], createdAt: snap.now };
-
-    const trace: TraceStep[] = [];
-    let text: string;
+  for (const trigger of triggers) {
     try {
-      if (agent.name === "grok") {
-        const r = await agent.respond(`[AUTOPILOT, not a message from the owner] ${task.grokTask}`, { store, requestId: `auto:${event.id}` });
-        trace.push(...r.trace);
-        text = r.reply;
-      } else {
-        let n = 0;
-        text = await task.mock(async (tool, input = {}) => {
-          const r = await runTool(store, tool, input, `auto:${event.id}:${n++}`);
-          trace.push({ name: tool, ok: r.ok });
-          return r;
-        });
+      const r = await runAutopilotTask(store, agent, trigger);
+      if (r) {
+        events.push(r.event);
+        messages.push(r.message);
       }
     } catch (e) {
-      console.error("autopilot task failed", task.trigger, e);
-      continue;
+      console.error("autopilot task failed", trigger, e);
     }
-    event.actions = trace.map((t) => t.name);
-    const save = emptyChanges();
-    save.agentEvents.push(event);
-    await store.apply(save);
-    events.push(event);
-    messages.push({ id: crypto.randomUUID(), from: "agent", text, trace, proactive: true, createdAt: snap.now });
   }
-
-  await store.addMessages(messages);
   return { events, messages };
 }

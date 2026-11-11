@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@/lib/shop/types";
+import { AuthorityPanel } from "./authority";
+import { CycleStrip } from "./cycle-strip";
 import { RichText } from "./rich-text";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -71,18 +73,30 @@ export function DashboardApp() {
     const res = await fetch("/api/demo/clock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ time }) }).catch(() => null);
     const json = res?.ok ? await res.json() : null;
     const n = json?.messages?.length ?? 0;
-    setLastRun(json ? (n ? `HlelaPlan checked the shop and sent ${n} message${n === 1 ? "" : "s"} on WhatsApp by itself.` : "HlelaPlan checked the shop. Nothing needs attention right now.") : "Couldn't move the clock.");
+    setLastRun(
+      !json
+        ? "Couldn't move the clock."
+        : json.queued
+          ? "Started an autopilot cycle in the workflow engine. HlelaPlan's messages appear here and on the phone as it runs."
+          : n
+            ? `HlelaPlan checked the shop and sent ${n} message${n === 1 ? "" : "s"} on WhatsApp by itself.`
+            : "HlelaPlan checked the shop. Nothing needs attention right now.",
+    );
     setMoving(null);
     refresh();
   }
 
   async function reset() {
-    await fetch("/api/reset", { method: "POST" });
+    setMoving("reset"); // locks the clock buttons so a jump can't land mid-reset
+    await fetch("/api/reset", { method: "POST" }).catch(() => null);
     setLastRun("Demo reset. Clock set to 06:30. Move it to 07:00 to start the day.");
+    setMoving(null);
     refresh();
   }
 
-  const label = data ? `${data.store === "supabase" ? "Supabase" : "Demo data in memory"} · ${data.agent === "grok" ? "Grok agent" : "mock agent"}` : "Loading…";
+  const label = data
+    ? `${data.store === "supabase" ? "Supabase" : "Demo data in memory"} · ${data.agent === "grok" ? "Grok agent" : "mock agent"} · ${data.workflows?.enabled ? "workflow engine on" : "no workflow engine"}`
+    : "Loading…";
 
   return (
     <div className="wrap">
@@ -97,7 +111,10 @@ export function DashboardApp() {
         <div className="top-right">
           <span className="pill"><span className="dot" />{label}</span>
           <Link className="btn" href="/whatsapp" target="_blank">WhatsApp view ↗</Link>
-          <button className="btn" type="button" onClick={reset}>Reset demo</button>
+          {data?.workflows?.dashboardUrl && (
+            <a className="btn" href={data.workflows.dashboardUrl} target="_blank" rel="noreferrer">Workflow engine ↗</a>
+          )}
+          <button className="btn" type="button" onClick={reset} disabled={moving !== null}>{moving === "reset" ? "Resetting…" : "Reset demo"}</button>
         </div>
       </header>
       <div className="beads" aria-hidden="true" />
@@ -116,16 +133,16 @@ export function DashboardApp() {
             </button>
           ))}
           <button type="button" className={`btn${!data.clock.demo ? " on" : ""}`} onClick={() => moveClock(null)} disabled={moving !== null}>Live</button>
-          <span className="note" role="status">{moving ? "HlelaPlan is checking the shop…" : lastRun ?? "Each jump lets HlelaPlan check the shop by itself and message Thandi if something needs attention."}</span>
+          <span className="note" role="status">{moving === "reset" ? "Resetting the demo shop…" : moving ? "HlelaPlan is checking the shop…" : lastRun ?? "Each jump lets HlelaPlan check the shop by itself and message Thandi if something needs attention."}</span>
         </div>
       )}
 
-      <Dashboard data={data} budget={budget} setBudget={setBudget} />
+      <Dashboard data={data} budget={budget} setBudget={setBudget} onChanged={refresh} />
     </div>
   );
 }
 
-function Dashboard({ data, budget, setBudget }: { data: Data | null; budget: number; setBudget: (n: number) => void }) {
+function Dashboard({ data, budget, setBudget, onChanged }: { data: Data | null; budget: number; setBudget: (n: number) => void; onChanged: () => void }) {
   const products: any[] = data?.products ?? [];
   const book: any[] = data?.creditBook.rows ?? [];
   const changedStock = useChanged(products.map((p) => ({ key: p.id, value: String(p.stock) })));
@@ -139,7 +156,8 @@ function Dashboard({ data, budget, setBudget }: { data: Data | null; budget: num
   const power = data.power;
   const low = products.filter((p) => p.low);
   const totalStock = products.reduce((a, p) => a + p.stock, 0);
-  const latest: ChatMessage[] = data.latestMessages ?? [];
+  const recent: ChatMessage[] = data.latestMessages ?? [];
+  const latest = recent.slice(-6);
 
   return (
     <section className="dash" aria-label="Shop dashboard">
@@ -156,6 +174,8 @@ function Dashboard({ data, budget, setBudget }: { data: Data | null; budget: num
       </div>
 
       <div className="panels">
+        <CycleStrip messages={recent} events={data.autopilot} />
+
         <div className="panel">
           <h3>Autopilot <small>what HlelaPlan did on its own today</small></h3>
           <div className="events">
@@ -169,6 +189,14 @@ function Dashboard({ data, budget, setBudget }: { data: Data | null; budget: num
             )) : <div className="empty">Nothing yet. Jump the clock to 07:00 and HlelaPlan will check the shop and message Thandi by itself.</div>}
           </div>
         </div>
+
+        <AuthorityPanel
+          settings={data.settings}
+          onItsOwn={data.autonomy?.onItsOwn ?? 0}
+          ownerMessages={data.autonomy?.ownerMessages ?? 0}
+          waitingForOk={data.waitingForOk ?? 0}
+          onSaved={onChanged}
+        />
 
         <div className="panel">
           <h3>Latest on WhatsApp <small><Link href="/whatsapp" target="_blank">open ↗</Link></small></h3>

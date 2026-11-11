@@ -1,6 +1,7 @@
 import { handleOwnerMessage } from "@/lib/conversation";
 import { getStore } from "@/lib/shop/store";
 import { isValidTwilioSignature, toWhatsAppText, twiml } from "@/lib/whatsapp";
+import { EVENTS, startWorkflow } from "@/lib/workflows/client";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,11 @@ export async function POST(req: Request) {
   const message = (params.Body ?? "").trim();
   if (!message) return xml(twiml('Send me a message about your shop, e.g. "bread 3 left".'));
 
-  const result = await handleOwnerMessage(getStore(), message, params.MessageSid ? `wa:${params.MessageSid}` : crypto.randomUUID());
+  const requestId = params.MessageSid ? `wa:${params.MessageSid}` : crypto.randomUUID();
+  // With the workflow engine on, the reply is sent by the workflow through Twilio's API.
+  if (await startWorkflow(EVENTS.messageReceived, { text: message, requestId, channel: "whatsapp" }, requestId)) {
+    return xml(twiml());
+  }
+  const result = await handleOwnerMessage(getStore(), message, requestId);
   return xml(twiml([result.reply, ...result.proactive].map((m) => toWhatsAppText(m.text))));
 }

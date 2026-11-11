@@ -12,6 +12,8 @@ create table if not exists shops (
   created_at timestamptz not null default now()
 );
 alter table shops add column if not exists demo_clock timestamptz;
+-- Authority: what HlelaPlan may do on its own (see DEFAULT_SETTINGS in src/lib/shop/types.ts)
+alter table shops add column if not exists settings jsonb not null default '{}'::jsonb;
 
 create table if not exists products (
   id uuid primary key,

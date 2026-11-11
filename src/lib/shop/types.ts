@@ -108,6 +108,27 @@ export interface AgentEvent {
   createdAt: string;
 }
 
+/** Authority: what HlelaPlan may do on its own. The owner changes these on the dashboard. */
+export interface Settings {
+  morningBriefing: boolean;
+  overdueReminders: boolean;
+  /** Off by default: reminders wait for the owner's OK. */
+  autoApproveReminders: boolean;
+  powerWarnings: boolean;
+  closingCashup: boolean;
+  /** A debt counts as overdue after this many days. */
+  overdueDays: number;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  morningBriefing: true,
+  overdueReminders: true,
+  autoApproveReminders: false,
+  powerWarnings: true,
+  closingCashup: true,
+  overdueDays: 7,
+};
+
 /** Everything the shop actions need to read, loaded in one go. Sales cover the last 8 days. */
 export interface Snapshot {
   shop: Shop;
@@ -120,6 +141,7 @@ export interface Snapshot {
   powerAlerts: PowerAlert[];
   audit: AuditEntry[];
   agentEvents: AgentEvent[];
+  settings: Settings;
   /** The shop's current time: the demo clock if it's set, otherwise real time. */
   now: string;
   /** Set when the demo clock is in use. */
@@ -153,6 +175,7 @@ export interface ShopStore {
   reset(demoClock?: string | null): Promise<void>;
   /** Set or clear (null) the demo clock. */
   setDemoClock(iso: string | null): Promise<void>;
+  updateSettings(patch: Partial<Settings>): Promise<Settings>;
   addMessages(messages: ChatMessage[]): Promise<void>;
   /** Most recent messages, oldest first. */
   listMessages(limit?: number): Promise<ChatMessage[]>;

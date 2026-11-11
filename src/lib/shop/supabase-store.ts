@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { buildSeed, DEMO_SHOP_ID } from "./seed";
-import type { ChatMessage, Changes, ShopStore, Snapshot } from "./types";
+import { DEFAULT_SETTINGS, type ChatMessage, type Changes, type Settings, type ShopStore, type Snapshot } from "./types";
 
 /**
  * Supabase (Postgres) store. Server-only: it uses the service role key.
@@ -52,6 +52,7 @@ export class SupabaseStore implements ShopStore {
       powerAlerts: alerts.map((a) => ({ id: a.id, startsAt: a.starts_at, endsAt: a.ends_at, kind: a.kind, simulated: a.simulated, createdAt: a.created_at })),
       audit: audit.map((a) => ({ id: a.id, tool: a.tool, note: a.note, createdAt: a.created_at })),
       agentEvents: events.map((e) => ({ id: e.id, trigger: e.trigger, reasoning: e.reasoning, actions: e.actions ?? [], createdAt: e.created_at })),
+      settings: { ...DEFAULT_SETTINGS, ...(s.settings ?? {}) },
       now,
       demoClock: s.demo_clock ? now : null,
     };
@@ -59,6 +60,13 @@ export class SupabaseStore implements ShopStore {
 
   async setDemoClock(iso: string | null): Promise<void> {
     await this.q(this.db.from("shops").update({ demo_clock: iso }).eq("id", this.shopId));
+  }
+
+  async updateSettings(patch: Partial<Settings>): Promise<Settings> {
+    const rows = await this.q<Row[]>(this.db.from("shops").select("settings").eq("id", this.shopId));
+    const next = { ...DEFAULT_SETTINGS, ...(rows[0]?.settings ?? {}), ...patch };
+    await this.q(this.db.from("shops").update({ settings: next }).eq("id", this.shopId));
+    return next;
   }
 
   async addMessages(messages: ChatMessage[]): Promise<void> {

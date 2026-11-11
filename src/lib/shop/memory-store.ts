@@ -1,5 +1,5 @@
 import { buildSeed } from "./seed";
-import type { ChatMessage, Changes, ShopStore, Snapshot } from "./types";
+import type { ChatMessage, Changes, Settings, ShopStore, Snapshot } from "./types";
 
 /**
  * In-memory store for local development, tests and an offline demo.
@@ -62,6 +62,11 @@ export class MemoryStore implements ShopStore {
 
   async setDemoClock(iso: string | null): Promise<void> {
     this.demoClock = iso;
+  }
+
+  async updateSettings(patch: Partial<Settings>): Promise<Settings> {
+    this.state.settings = { ...this.state.settings, ...patch };
+    return { ...this.state.settings };
   }
 
   async addMessages(messages: ChatMessage[]): Promise<void> {

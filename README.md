@@ -28,7 +28,24 @@ Both views share the same conversation and update live.
 6. On the phone: **"Today: bread 6, milk 6, cooldrink 10"**. The cash-up and tomorrow's list follow **automatically**.
 7. Optional: **"What must I buy tomorrow? I have R600"** and **"Who owes me?"**
 
-The dashboard's **Autopilot** panel shows what HlelaPlan noticed, why, and which tools it used. Messages it starts by itself are marked "Autopilot" on the phone.
+The dashboard's **Autopilot** panel shows what HlelaPlan noticed, why, and which tools it used. Messages it starts by itself are marked "Autopilot" on the phone. **How HlelaPlan thinks** shows each loop live (Notice → Decide → Act → Check → Tell), and **Authority** switches control what it may do alone.
+
+### The workflow engine (Inngest)
+
+Every autopilot cycle and every owner message runs as a durable workflow in [Inngest](https://www.inngest.com): each step is recorded, retried if it fails, and visible in the engine's dashboard. That's the "engine underneath" to show judges.
+
+```bash
+# .env.local: INNGEST_DEV=1
+npm run dev        # the app on :3000
+npm run engine     # the engine; dashboard at http://localhost:8288
+```
+
+| Workflow | Starts when | Steps |
+|----------|-------------|-------|
+| **Autopilot cycle** | 07:00, 16:00 and 19:00 (Johannesburg), the demo clock, or after a message | `check-the-shop` → one step per due check (`morning-briefing`, `overdue-credit`, `power-warning`, `closing-cashup`) → `whatsapp-…` |
+| **Owner message** | Thandi writes (web view or WhatsApp) | `save-message` → `agent-replies` → `send-on-whatsapp` → `start-autopilot-cycle` |
+
+Without the engine (no `INNGEST_*` settings), HlelaPlan runs the same steps directly, so the demo still works.
 
 ```bash
 npm test          # 35 tests for the money, stock, credit and autopilot rules
@@ -49,6 +66,7 @@ npm run build
 | `src/lib/agent/instructions.ts` | Grok's system instructions |
 | `src/lib/agent/autopilot.ts` | HlelaPlan acting on its own: morning briefing, overdue credit, power warning, closing cash-up |
 | `src/lib/conversation.ts` | Handles an owner message from either channel, then runs the autopilot |
+| `src/lib/workflows/*` | The Inngest workflows (autopilot cycle, owner message) and client |
 | `src/app/api/*` | `chat`, `messages`, `state`, `demo/clock`, `autopilot`, `tools`, `tools/[name]`, `whatsapp`, `reset` |
 | `src/components/*` | The WhatsApp view and the dashboard |
 | `supabase/schema.sql` | Database tables, constraints and the `apply_changes` transaction function |
@@ -61,7 +79,7 @@ Copy `.env.example` to `.env.local`. Everything is optional:
 - **Supabase:** run `supabase/schema.sql` in the SQL editor, then set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. The demo shop seeds itself on first load.
 - **Grok:** set `AGENT=grok`, `XAI_API_KEY` and `XAI_MODEL`. See [docs/grok-integration.md](docs/grok-integration.md) first.
 - **WhatsApp:** point the Twilio WhatsApp sandbox at `https://<your-app>/api/whatsapp`, and set the `TWILIO_*` values and `OWNER_WHATSAPP`. Autopilot messages are then also sent to the real phone (sandbox rule: only within 24 hours of the owner's last message).
-- **Autopilot in real time:** call `GET /api/autopilot` every 15 minutes from a scheduler (Vercel Cron on Pro, or a free service like cron-job.org) with `Authorization: Bearer <CRON_SECRET>`.
+- **Autopilot in real time:** with Inngest Cloud connected (`INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`), the 07:00 / 16:00 / 19:00 schedule runs by itself. Without it, call `GET /api/autopilot` from a scheduler with `Authorization: Bearer <CRON_SECRET>`.
 - **Tools over HTTP:** set `TOOLS_API_KEY` before deploying, so only your agent can call `/api/tools/*`.
 
 ## Deploying to Vercel

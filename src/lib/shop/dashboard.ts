@@ -43,8 +43,10 @@ export function dashboardData(snap: Snapshot, budgetRand?: number) {
       .reverse() // newest first, even when two checks share the same minute
       .filter((e) => isSameDay(e.createdAt, snap.now))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .map((e) => ({ id: e.id, time: clockTime(e.createdAt), trigger: e.trigger, reasoning: e.reasoning, actions: e.actions })),
+      .map((e) => ({ id: e.id, createdAt: e.createdAt, time: clockTime(e.createdAt), trigger: e.trigger, reasoning: e.reasoning, actions: e.actions })),
     clock: { time: clockTime(snap.now), demo: snap.demoClock !== null },
+    settings: snap.settings,
+    waitingForOk: new Set(snap.reminders.filter((r) => r.status === "draft").map((r) => r.customerId)).size,
   };
 }
 

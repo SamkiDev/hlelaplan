@@ -9,10 +9,12 @@
     "start": "next start",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "engine": "inngest-cli dev -u http://localhost:3000/api/inngest --no-discovery"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
+    "inngest": "^3.54.2",
     "next": "^15.5.29",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -22,6 +24,7 @@
     "@types/node": "^22.20.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "inngest-cli": "^1.52.0",
     "typescript": "^5.9.3",
     "vitest": "^3.2.7"
   }

@@ -70,6 +70,22 @@ describe("autopilot", () => {
     expect(triggers).not.toContain("closing_cashup");
   });
 
+  it("respects the authority switches", async () => {
+    await store.updateSettings({ morningBriefing: false, overdueDays: 20 });
+    await store.setDemoClock(at("07:00"));
+    const r = await runAutopilot(store, agent);
+    expect(r.events).toHaveLength(0); // no briefing, and nobody is 20+ days overdue
+  });
+
+  it("approves reminders itself only when the owner allows it", async () => {
+    await store.updateSettings({ autoApproveReminders: true });
+    await store.setDemoClock(at("07:00"));
+    const r = await runAutopilot(store, agent);
+    const overdue = r.events.find((e) => e.trigger === "overdue_credit")!;
+    expect(overdue.actions).toEqual(["draft_credit_reminder", "approve_credit_reminder"]);
+    expect((await store.load()).reminders[0].status).toBe("approved");
+  });
+
   it("keeps the shared conversation for both views", async () => {
     await store.setDemoClock(at("07:00"));
     await runAutopilot(store, agent);

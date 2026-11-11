@@ -5,6 +5,7 @@ import { runAutopilot } from "@/lib/agent/autopilot";
 import { todayAt } from "@/lib/shop/format";
 import { getStore } from "@/lib/shop/store";
 import { sendWhatsApp } from "@/lib/whatsapp";
+import { EVENTS, startWorkflow } from "@/lib/workflows/client";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ const Body = z.object({
 });
 
 /**
- * Demo clock: jump the shop to a time of day, then let the autopilot check the shop.
+ * Demo clock: jump the shop to a time of day, then start an autopilot cycle.
  * This is how the demo shows HlelaPlan acting on its own (morning briefing, power warning, closing cash-up).
  */
 export async function POST(req: Request) {
@@ -23,7 +24,11 @@ export async function POST(req: Request) {
   const store = getStore();
   const iso = parsed.data.time ? todayAt(new Date().toISOString(), parsed.data.time) : null;
   await store.setDemoClock(iso);
+
+  if (await startWorkflow(EVENTS.autopilotCheck, { reason: `demo clock ${parsed.data.time ?? "live"}` })) {
+    return NextResponse.json({ demoClock: iso, queued: true });
+  }
   const result = await runAutopilot(store, getAgent());
   const whatsapp = await sendWhatsApp(result.messages.map((m) => m.text));
-  return NextResponse.json({ demoClock: iso, ...result, whatsapp });
+  return NextResponse.json({ demoClock: iso, queued: false, ...result, whatsapp });
 }

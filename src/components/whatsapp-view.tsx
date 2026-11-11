@@ -56,8 +56,25 @@ export function WhatsAppView() {
     const id = crypto.randomUUID();
     setPending({ id, from: "owner", text, trace: [], proactive: false, createdAt: now ?? new Date().toISOString() });
     setBusy(true);
-    await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, requestId: id }) }).catch(() => null);
-    await refresh();
+    const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text, requestId: id }) }).catch(() => null);
+    const json = res?.ok ? await res.json().catch(() => null) : null;
+    if (json?.queued) {
+      // The workflow engine is handling it: wait (up to a minute) until the reply shows up.
+      for (let i = 0; i < 60; i++) {
+        const r = await fetch("/api/messages", { cache: "no-store" }).catch(() => null);
+        const data = r?.ok ? ((await r.json()) as { messages: ChatMessage[]; now: string }) : null;
+        if (data) {
+          setMessages(data.messages);
+          setNow(data.now);
+          const at = data.messages.findIndex((m) => m.id === id);
+          if (at > -1) setPending(null);
+          if (at > -1 && data.messages.slice(at + 1).some((m) => m.from === "agent")) break;
+        }
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+    } else {
+      await refresh();
+    }
     setPending(null);
     setBusy(false);
   }

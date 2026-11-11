@@ -124,7 +124,8 @@ export function creditBook(snap: Snapshot) {
       const balanceCents = customerBalance(snap, c.id);
       const since = oldestUnpaid(snap, c.id);
       const daysOwing = since ? daysBetween(since, snap.now) : 0;
-      return { customerId: c.id, name: c.name, balanceCents, balance: rand(balanceCents), since, sinceLabel: since ? shortDate(since) : null, daysOwing, overdue: balanceCents > 0 && daysOwing >= OVERDUE_DAYS };
+      const limit = snap.settings?.overdueDays ?? OVERDUE_DAYS;
+      return { customerId: c.id, name: c.name, balanceCents, balance: rand(balanceCents), since, sinceLabel: since ? shortDate(since) : null, daysOwing, overdue: balanceCents > 0 && daysOwing >= limit };
     })
     .filter((r) => r.balanceCents > 0)
     .sort((a, b) => Number(b.overdue) - Number(a.overdue) || b.daysOwing - a.daysOwing);
