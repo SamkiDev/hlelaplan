@@ -9,7 +9,12 @@ import type { ChatMessage, ShopStore } from "@/lib/shop/types";
  */
 export async function handleOwnerMessage(store: ShopStore, text: string, requestId: string) {
   const agent = getAgent();
-  const snap = await store.load();
+  let snap = await store.load();
+  // On the demo clock, each message moves time on by a minute, like a real conversation.
+  if (snap.demoClock) {
+    await store.setDemoClock(new Date(Date.parse(snap.demoClock) + 60_000).toISOString());
+    snap = await store.load();
+  }
   const ownerMsg: ChatMessage = { id: crypto.randomUUID(), from: "owner", text, trace: [], proactive: false, createdAt: snap.now };
   await store.addMessages([ownerMsg]);
 

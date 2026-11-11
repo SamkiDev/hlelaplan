@@ -10,7 +10,8 @@ const g = globalThis as unknown as { __hlelaplanStore?: ShopStore };
 
 export function getStore(): ShopStore {
   if (!g.__hlelaplanStore) {
-    const url = process.env.SUPABASE_URL;
+    // Accept the URL as copied from the Data API page too (…supabase.co/rest/v1/).
+    const url = process.env.SUPABASE_URL?.trim().replace(/\/rest\/v1\/?$/, "").replace(/\/+$/, "");
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     g.__hlelaplanStore = url && key ? new SupabaseStore(url, key) : new MemoryStore();
   }
