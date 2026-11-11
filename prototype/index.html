@@ -1,0 +1,650 @@
+<title>HlelaPlan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Figtree:wght@400;500;600;700&family=Caveat:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: the owner's chat (left) drives a live shop dashboard (right); stacks to one column on phones.
+   Palette: isiZulu beadwork, where colour is arranged in order (hlela): cobalt, bead red, sun yellow, leaf green, white, black */
+:root{
+  --bg:#f2f4f8; --surface:#ffffff; --surface-2:#eef1f7; --ink:#0f1a2e; --muted:#55607a; --line:#d9dfea;
+  --brand:#1747c9; --brand-ink:#ffffff; --brand-soft:#e1e9ff;
+  --pop:#e03a1c; --pop-soft:#fde4dc;
+  --sun:#ffbf1a; --sun-ink:#3a2900; --sun-soft:#fff1c7;
+  --leaf:#0e9f5c; --bead-white:#ffffff;
+  --paper:#fffefb; --rule:#c9d5ee; --margin:#ef9a8a;
+  --ok:#0e8f52; --ok-soft:#d9f4e5; --bad:#d4302a; --bad-soft:#fde2df; --warn:#a86400; --warn-soft:#fff0cf;
+  --chat-bg:#e8ecf4; --bubble-in:#ffffff; --bubble-out:#dbe5ff; --chip:#ffffff;
+  --display:"Archivo","Arial Narrow",system-ui,sans-serif;
+  --body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --hand:"Caveat","Comic Sans MS",cursive;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0b1220; --surface:#131c2e; --surface-2:#1a2540; --ink:#e8edf7; --muted:#9ba8c4; --line:#26324d;
+    --brand:#5b8cff; --brand-ink:#06102a; --brand-soft:#1b2b55;
+    --pop:#ff6a45; --pop-soft:#42201a;
+    --sun:#ffcc3d; --sun-ink:#261b00; --sun-soft:#3d3214;
+    --leaf:#2fcf86; --bead-white:#f2f5fb;
+    --paper:#151f35; --rule:#2a3a60; --margin:#6e3a32;
+    --ok:#3fd18d; --ok-soft:#173a2b; --bad:#ff6b5e; --bad-soft:#41201f; --warn:#f2b13d; --warn-soft:#3b2d12;
+    --chat-bg:#0a101d; --bubble-in:#1a2540; --bubble-out:#1e3a7a; --chip:#1a2540;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0b1220; --surface:#131c2e; --surface-2:#1a2540; --ink:#e8edf7; --muted:#9ba8c4; --line:#26324d;
+  --brand:#5b8cff; --brand-ink:#06102a; --brand-soft:#1b2b55;
+  --pop:#ff6a45; --pop-soft:#42201a;
+  --sun:#ffcc3d; --sun-ink:#261b00; --sun-soft:#3d3214;
+  --leaf:#2fcf86; --bead-white:#f2f5fb;
+  --paper:#151f35; --rule:#2a3a60; --margin:#6e3a32;
+  --ok:#3fd18d; --ok-soft:#173a2b; --bad:#ff6b5e; --bad-soft:#41201f; --warn:#f2b13d; --warn-soft:#3b2d12;
+  --chat-bg:#0a101d; --bubble-in:#1a2540; --bubble-out:#1e3a7a; --chip:#1a2540;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:1280px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+
+/* Header */
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin-bottom:14px}
+.beads{height:8px;border-radius:4px;margin-bottom:22px;box-shadow:inset 0 0 0 1px var(--line);background:repeating-linear-gradient(90deg,var(--pop) 0 14px,var(--sun) 14px 28px,var(--brand) 28px 42px,var(--leaf) 42px 56px,var(--bead-white) 56px 70px,var(--ink) 70px 84px)}
+.phone .beads{border-radius:0;margin:0;height:6px;box-shadow:none;flex:none}
+.brand{display:flex;align-items:center;gap:12px}
+.mark{width:44px;height:44px;border-radius:12px;background:var(--brand);color:var(--sun);display:grid;place-items:center;font-family:var(--display);font-weight:900;font-size:22px;font-stretch:80%;flex:none}
+.brand h1{font-size:30px;font-weight:850;font-stretch:78%;letter-spacing:-.01em;line-height:1}
+.brand h1 span{color:var(--pop)}
+.brand p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.top-right{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.02em;border:1px solid var(--line);background:var(--surface);color:var(--muted)}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:var(--pop)}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:7px 14px;border-radius:10px;font-weight:600;font-size:14px}
+.btn:hover{border-color:var(--brand)}
+.btn.primary{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+
+/* Main grid */
+.grid{display:grid;grid-template-columns:minmax(320px,390px) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Phone / chat: a messaging-app look inside a phone frame (chat-only tokens) */
+:root{
+  --wa-head:#008069; --wa-head-ink:#ffffff; --wa-wall:#efeae2; --wa-dot:#e0d8cc;
+  --wa-in:#ffffff; --wa-out:#d9fdd3; --wa-ink:#111b21; --wa-meta:#667781; --wa-tick:#53bdeb;
+  --wa-send:#00a884; --wa-bar:#f0f2f5; --wa-field:#ffffff; --wa-icon:#54656f;
+  --wa-sys:#ffeecd; --wa-sys-ink:#54656f; --wa-date:#ffffff; --wa-quote:#f0f2f5; --wa-bezel:#16181c;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --wa-head:#202c33; --wa-head-ink:#e9edef; --wa-wall:#0b141a; --wa-dot:#16222a;
+    --wa-in:#202c33; --wa-out:#005c4b; --wa-ink:#e9edef; --wa-meta:#8696a0; --wa-tick:#53bdeb;
+    --wa-send:#00a884; --wa-bar:#202c33; --wa-field:#2a3942; --wa-icon:#aebac1;
+    --wa-sys:#182229; --wa-sys-ink:#ffd279; --wa-date:#182229; --wa-quote:#1a262d; --wa-bezel:#000000;
+  }
+}
+:root[data-theme="dark"]{
+  --wa-head:#202c33; --wa-head-ink:#e9edef; --wa-wall:#0b141a; --wa-dot:#16222a;
+  --wa-in:#202c33; --wa-out:#005c4b; --wa-ink:#e9edef; --wa-meta:#8696a0; --wa-tick:#53bdeb;
+  --wa-send:#00a884; --wa-bar:#202c33; --wa-field:#2a3942; --wa-icon:#aebac1;
+  --wa-sys:#182229; --wa-sys-ink:#ffd279; --wa-date:#182229; --wa-quote:#1a262d; --wa-bezel:#000000;
+}
+.phone{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);display:flex;flex-direction:column;height:min(800px,calc(100vh - 40px));min-height:540px;border-radius:40px;overflow:hidden;background:var(--wa-wall);border:10px solid var(--wa-bezel);box-shadow:0 24px 50px -24px rgba(10,20,40,.55);font-family:"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--wa-ink)}
+@media (max-width:900px){.phone{position:relative;top:0;height:80vh;min-height:520px;border-width:6px;border-radius:30px}}
+.ic{display:inline-grid;place-items:center;flex:none}
+.ic svg{display:block}
+.statusbar{display:flex;justify-content:space-between;align-items:center;padding:8px 20px 2px;background:var(--wa-head);color:var(--wa-head-ink);font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.statusbar .ic{gap:5px;display:flex}
+.chat-head{display:flex;align-items:center;gap:8px;padding:6px 10px 9px 6px;background:var(--wa-head);color:var(--wa-head-ink)}
+.chat-head .av{width:38px;height:38px;border-radius:50%;background:var(--brand);color:var(--sun);display:grid;place-items:center;font-family:var(--display);font-weight:900;font-stretch:80%;font-size:18px;flex:none}
+.chat-head .who{flex:1;min-width:0}
+.chat-head b{display:block;font-size:16px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-head small{opacity:.85;font-size:12.5px;display:block}
+.chat-head .acts{display:flex;gap:18px;padding-right:4px}
+.log{flex:1;overflow-y:auto;padding:10px 18px 12px;display:flex;flex-direction:column;gap:4px;background-color:var(--wa-wall);background-image:radial-gradient(var(--wa-dot) 1.2px,transparent 1.6px),radial-gradient(var(--wa-dot) 1.2px,transparent 1.6px);background-size:26px 26px;background-position:0 0,13px 13px}
+.daychip{align-self:center;background:var(--wa-date);color:var(--wa-meta);font-size:12px;padding:5px 12px;border-radius:8px;box-shadow:0 1px .5px rgba(11,20,26,.13);margin:2px 0 6px;text-transform:uppercase;letter-spacing:.02em}
+.sysmsg{align-self:center;max-width:90%;text-align:center;background:var(--wa-sys);color:var(--wa-sys-ink);font-size:12px;line-height:1.4;padding:6px 10px;border-radius:8px;box-shadow:0 1px .5px rgba(11,20,26,.13);margin-bottom:8px}
+.msg{max-width:85%;padding:6px 8px 4px 9px;border-radius:8px;font-size:14.2px;line-height:1.4;position:relative;box-shadow:0 1px .5px rgba(11,20,26,.13);overflow-wrap:anywhere;margin-top:6px}
+.msg.bot{align-self:flex-start;background:var(--wa-in);border-top-left-radius:0}
+.msg.owner{align-self:flex-end;background:var(--wa-out);border-top-right-radius:0}
+.msg.bot::before{content:"";position:absolute;top:0;left:-8px;border-right:8px solid var(--wa-in);border-bottom:10px solid transparent}
+.msg.owner::before{content:"";position:absolute;top:0;right:-8px;border-left:8px solid var(--wa-out);border-bottom:10px solid transparent}
+.msg .time{display:flex;justify-content:flex-end;align-items:center;gap:3px;font-size:11px;color:var(--wa-meta);margin-top:1px;font-variant-numeric:tabular-nums}
+.msg .time .ic{color:var(--wa-tick)}
+.msg ul{margin:4px 0;padding-left:18px}
+.msg li{margin:1px 0}
+.msg small{color:var(--wa-meta)}
+.msg .q{display:block;margin:6px 0;padding:6px 9px;border-radius:6px;background:var(--wa-quote);border-left:4px solid var(--wa-send);font-size:13.5px}
+.msg .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--warn);margin-bottom:2px}
+.trace{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;padding-top:5px;border-top:1px dashed color-mix(in srgb,var(--wa-meta) 45%,transparent)}
+.trace .lbl{font-size:10px;color:var(--wa-meta);letter-spacing:.05em;text-transform:uppercase;width:100%}
+.tool{font-family:var(--mono);font-size:10.5px;padding:1px 6px;border-radius:5px;background:var(--brand-soft);color:var(--brand)}
+.tool.fail{background:var(--bad-soft);color:var(--bad)}
+.tool.human{background:var(--sun-soft);color:var(--warn)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:7px 8px 2px;background:var(--wa-bar);scrollbar-width:thin;align-items:center}
+.chips .lbl{flex:none;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--wa-meta);padding:0 2px 0 4px}
+.chip{flex:none;border:1.5px solid transparent;background:var(--wa-field);color:var(--wa-ink);border-radius:999px;padding:5px 11px;font-size:12.5px;white-space:nowrap;display:flex;gap:6px;align-items:center;font-family:inherit}
+.chip i{font-style:normal;font-size:10px;font-weight:700;color:var(--wa-meta);text-transform:uppercase;letter-spacing:.05em}
+.chip.next{border-color:var(--wa-send)}
+.chip.done{opacity:.45}
+.chip:hover{border-color:var(--wa-meta)}
+.compose{display:flex;gap:6px;align-items:center;padding:6px 8px 10px;background:var(--wa-bar)}
+.compose .field{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:var(--wa-field);border-radius:24px;padding:0 12px;color:var(--wa-icon)}
+.compose input{flex:1;min-width:0;border:0;background:transparent;color:var(--wa-ink);padding:10px 0;font:inherit;font-size:15px;outline:none}
+.compose input::placeholder{color:var(--wa-meta)}
+.compose .field:focus-within{box-shadow:0 0 0 2px var(--wa-send)}
+.compose .send{border:0;background:var(--wa-send);color:#fff;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}
+
+/* Dashboard */
+.dash{display:flex;flex-direction:column;gap:18px;min-width:0}
+.dash-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 16px}
+.dash-head h2{font-size:22px;font-weight:800;font-stretch:85%}
+.dash-head span{color:var(--muted);font-size:13.5px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi .k{font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.kpi .v{font-family:var(--display);font-size:30px;font-weight:800;font-stretch:80%;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12.5px;color:var(--muted)}
+.kpi:nth-child(1) .v{color:var(--brand)}
+.kpi:nth-child(2) .v{color:var(--leaf)}
+.kpi.attn .v{color:var(--pop)}
+.panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media (max-width:1100px){.panels{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.panel h3{font-size:17px;font-weight:800;font-stretch:88%;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.panel h3 small{font-family:var(--body);font-weight:500;font-size:12.5px;color:var(--muted)}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{text-align:left;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:700;padding:4px 6px;border-bottom:1px solid var(--line)}
+td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right}
+.bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;width:80px;margin-top:3px}
+.bar i{display:block;height:100%;background:var(--ok);border-radius:3px}
+.bar i.low{background:var(--bad)}
+.st{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;letter-spacing:.03em}
+.st.ok{background:var(--ok-soft);color:var(--ok)}
+.st.bad{background:var(--bad-soft);color:var(--bad)}
+.st.warn{background:var(--warn-soft);color:var(--warn)}
+.flash{animation:flash 1.6s ease-out}
+@keyframes flash{0%,30%{background:var(--sun-soft)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none;background:var(--sun-soft)}}
+
+/* Credit book: a ruled exercise book */
+.ledger{background:var(--paper);border-radius:10px;border:1px solid var(--line);background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 35px,var(--rule) 35px,var(--rule) 36px);background-position:0 30px;position:relative;padding:0 10px 4px 46px}
+.ledger::before{content:"";position:absolute;top:0;bottom:0;left:34px;width:2px;background:var(--margin)}
+.ledger .lh{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto auto;gap:8px;height:30px;align-items:end;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:700;padding-bottom:4px}
+.ledger .row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto auto;gap:8px;height:36px;align-items:center}
+.ledger .who{font-family:var(--hand);font-size:23px;font-weight:700;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ledger .since{font-family:var(--hand);font-size:19px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ledger .amt{font-family:var(--hand);font-size:23px;font-weight:700;text-align:right;min-width:52px}
+.ledger .total{display:flex;justify-content:space-between;height:36px;align-items:center;font-weight:700}
+.ledger .total b{font-family:var(--hand);font-size:25px}
+.reminder{border:1px dashed var(--sun);background:var(--sun-soft);border-radius:10px;padding:10px 12px;font-size:13.5px}
+.reminder .rh{display:flex;justify-content:space-between;gap:8px;font-weight:700;margin-bottom:4px;flex-wrap:wrap}
+.empty{border:1px dashed var(--line);border-radius:10px;padding:14px;color:var(--muted);font-size:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.slip{font-family:var(--mono);font-size:13px}
+.slip td{border-bottom:1px dotted var(--line)}
+.slip tfoot td{border-top:1px solid var(--ink);border-bottom:0;font-weight:500}
+.power{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.power .when{font-family:var(--display);font-size:26px;font-weight:800;font-stretch:80%;font-variant-numeric:tabular-nums}
+.auditlog{font-family:var(--mono);font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px;max-height:180px;overflow-y:auto}
+.auditlog div{overflow-wrap:anywhere}
+.auditlog b{color:var(--ink);font-weight:500}
+
+/* How it's built */
+.build{margin-top:34px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px}
+.build h2{font-size:22px;font-weight:800;font-stretch:85%}
+.build > p{color:var(--muted);margin:4px 0 16px;max-width:70ch}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:18px}
+.flow .node{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--surface-2);font-size:13.5px;font-weight:600}
+.flow .node.grok{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.flow .arr{color:var(--muted);font-weight:700}
+.stack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.stack{grid-template-columns:minmax(0,1fr)}}
+.stack div{border-top:4px solid var(--brand);padding-top:8px}
+.stack div:nth-child(4n+1){border-color:var(--pop)}
+.stack div:nth-child(4n+2){border-color:var(--sun)}
+.stack div:nth-child(4n+0){border-color:var(--leaf)}
+.stack b{font-family:var(--display);font-stretch:88%;font-size:16px;display:block}
+.stack span{color:var(--muted);font-size:13.5px}
+.foot{margin-top:18px;font-size:12.5px;color:var(--muted)}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">H</div>
+      <div>
+        <h1>Hlela<span>Plan</span></h1>
+        <p>Your business, in order. Stock, credit book and cash-up on WhatsApp, in English, isiZulu, Sepedi or Tshivenda.</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <span class="pill"><span class="dot"></span>Prototype · made-up data · mock agent</span>
+      <button class="btn" id="reset">Reset demo</button>
+    </div>
+  </header>
+  <div class="beads" aria-hidden="true"></div>
+
+  <main class="grid">
+    <section class="phone" aria-label="Chat with HlelaPlan">
+      <div class="statusbar" aria-hidden="true">
+        <span id="sbtime">16:02</span>
+        <span class="ic">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 4a9 9 0 0 1 13 0"/><path d="M3.5 6.5a5.5 5.5 0 0 1 8 0"/><circle cx="7.5" cy="9.3" r="1" fill="currentColor" stroke="none"/></svg>
+          <svg width="24" height="11" viewBox="0 0 24 11" fill="none"><rect x=".7" y=".7" width="20" height="9.6" rx="2.5" stroke="currentColor" stroke-width="1.2"/><rect x="2.4" y="2.4" width="13" height="6.2" rx="1.2" fill="currentColor"/><rect x="21.8" y="3.6" width="1.6" height="3.8" rx=".8" fill="currentColor"/></svg>
+        </span>
+      </div>
+      <div class="chat-head">
+        <span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 5l-7 7 7 7"/></svg></span>
+        <div class="av" aria-hidden="true">H</div>
+        <div class="who"><b>HlelaPlan</b><small id="chat-sub">online</small></div>
+        <div class="acts" aria-hidden="true">
+          <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5z"/></svg></span>
+          <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 3h3.2l1.8 4.6-2.4 1.6a12 12 0 0 0 7.2 7.2l1.6-2.4L21 15.8V19a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg></span>
+          <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></span>
+        </div>
+      </div>
+      <div class="log" id="log" aria-live="polite"></div>
+      <div class="chips" id="chips" aria-label="Demo messages"></div>
+      <form class="compose" id="compose">
+        <div class="field">
+          <span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M8 14.2a5 5 0 0 0 8 0"/><circle cx="9" cy="9.8" r=".9" fill="currentColor"/><circle cx="15" cy="9.8" r=".9" fill="currentColor"/></svg></span>
+          <input id="msg" autocomplete="off" placeholder="Message" aria-label="Message">
+          <span class="ic" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.5l-8.2 8.2a5.2 5.2 0 0 1-7.4-7.4L13.4 3.8a3.5 3.5 0 0 1 5 5l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6L15 7"/></svg></span>
+          <span class="ic" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h2l1.6-2.2h5.8L16.5 6h2A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.8" r="3.8"/></svg></span>
+        </div>
+        <button type="submit" class="send" aria-label="Send"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4l17.4-7.6a.9.9 0 0 0 0-1.6L3.4 3.6a.7.7 0 0 0-1 .8L4.6 11l9.4 1-9.4 1-2.2 6.6a.7.7 0 0 0 1 .8z"/></svg></button>
+      </form>
+    </section>
+
+    <section class="dash" aria-label="Shop dashboard">
+      <div class="dash-head">
+        <h2>Thandi's Spaza Shop</h2>
+        <span>Johannesburg · Wednesday 11 Nov · updates as you chat</span>
+      </div>
+      <div class="kpis" id="kpis"></div>
+      <div class="panels">
+        <div class="panel"><h3>Stock <small id="stock-sub"></small></h3><div class="tbl-wrap" id="stock"></div></div>
+        <div class="panel"><h3>Credit book <small>who owes what</small></h3><div id="credit"></div></div>
+        <div class="panel"><h3>Wholesaler list <small id="restock-sub">for tomorrow</small></h3><div id="restock"></div></div>
+        <div class="panel"><h3>Power <small>simulated schedule</small></h3><div id="power"></div>
+          <h3 style="margin-top:6px">Activity <small>every change is logged</small></h3><div class="auditlog" id="audit"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+  const BASE = new Date(2026, 10, 11);
+  const seed = () => ({
+    products: [
+      {id:'bread', name:'Bread', short:'bread', sell:18, cost:14, stock:10, min:5, avg:9},
+      {id:'milk', name:'Milk 1L', short:'milk', sell:20, cost:16, stock:15, min:5, avg:5},
+      {id:'oil', name:'Cooking oil 750ml', short:'cooking oil', sell:45, cost:36, stock:3, min:4, avg:1.5},
+      {id:'sugar', name:'Sugar 1kg', short:'sugar', sell:28, cost:22, stock:20, min:6, avg:3},
+      {id:'cooldrink', name:'Cooldrink 2L', short:'cooldrink', sell:15, cost:10, stock:24, min:8, avg:8}
+    ],
+    credit: [
+      {name:'Sipho', entries:[{day:-14, desc:'3 bread', amt:54}]},
+      {name:'Lerato', entries:[{day:-3, desc:'2 sugar, 3 milk', amt:116}]},
+      {name:"Mam' Dlamini", entries:[{day:-9, desc:'4 cooldrink, 1 oil', amt:105},{day:-2, desc:'paid', amt:-60}]}
+    ],
+    sales: [], payments: [], audit: [], chat: [],
+    reminder: null, restock: null, alerted: false,
+    clock: 16*60 + 2, used: {}, flash: new Set()
+  });
+  let S = seed();
+
+  const ALIASES = {
+    bread:['bread','breads','loaf','loaves','izinkwa','isinkwa','amabread','ibread','borotho','vhurotho'],
+    milk:['milk','ubisi','amamilk','maswi','mafhi'],
+    oil:['cooking oil','oil','amafutha','makhura','mapfura'],
+    sugar:['sugar','ushukela','swikiri','sukiri','swigiri'],
+    cooldrink:['cooldrinks','cooldrink','cool drink','colddrink','cold drink','coke','fanta']
+  };
+  const EN = {one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+  // isiZulu, Sepedi and Tshivenda number words (starter list, to be checked by fluent speakers)
+  const ZU = [[/mbili|\bbili\b|amabili|\bbedi\b|babedi|tše pedi|\bpedi\b/,2],[/thathu|\btharo\b|\braru\b/,3],[/hlanu|\bhlano\b|\bthanu\b/,5],[/\bezine\b|\bamane\b|\bnne\b|\bina\b/,4],[/\b(eyodwa|olulodwa|linye|lunye|kunye|sinye|tee|thihi)\b/,1]];
+  const STEPS = [
+    {text:'Sipho uthathe izinkwa ezimbili ngesikweletu', hint:'Credit'},
+    {text:'Today: bread 6, milk 6, cooldrink 10', hint:'Closing'},
+    {text:'Ngenzele i-cash-up', hint:'Cash-up'},
+    {text:'What must I buy tomorrow? I have R600', hint:'Wholesaler'},
+    {text:'Who owes me?', hint:'Credit book'},
+    {text:'Yebo, send it', hint:'Approve'}
+  ];
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const R = n => (n < 0 ? '-R' : 'R') + (Math.abs(n) % 1 ? Math.abs(n).toFixed(2) : Math.abs(n));
+  const hhmm = m => String(Math.floor(m/60)).padStart(2,'0') + ':' + String(m%60).padStart(2,'0');
+  const dayLabel = d => { const x = new Date(BASE); x.setDate(x.getDate() + d); return x.toLocaleDateString('en-ZA', {day:'numeric', month:'short'}); };
+  const prod = id => S.products.find(p => p.id === id);
+  const lc = s => s.toLowerCase();
+  const balance = c => c.entries.reduce((a, e) => a + e.amt, 0);
+  const oldestUnpaid = c => Math.min(...c.entries.filter(e => e.amt > 0).map(e => e.day));
+  const isOverdue = c => balance(c) > 0 && oldestUnpaid(c) <= -7;
+  const findCustomer = t => S.credit.find(c => t.includes(lc(c.name)) || t.includes(lc(c.name.split(' ').pop())));
+  const audit = (tool, note) => S.audit.unshift({time:S.clock, tool, note});
+
+  function findProduct(seg){
+    for (const [id, list] of Object.entries(ALIASES))
+      for (const a of list) if (new RegExp('\\b' + a + '\\b').test(seg)) return id;
+    return null;
+  }
+  function findQty(seg){
+    const d = seg.match(/\b(\d{1,4})\b/); if (d) return +d[1];
+    for (const w in EN) if (new RegExp('\\b' + w + '\\b').test(seg)) return EN[w];
+    for (const [re, n] of ZU) if (re.test(seg)) return n;
+    return null;
+  }
+  function parseItems(t){
+    const out = [];
+    t.replace(/\b(today|namuhla)\b:?/g, ' ').split(/,|;|\+|\band\b|\bna\b|\bne\b/).forEach(seg => {
+      const pid = findProduct(seg); if (!pid) return;
+      const qty = findQty(seg);
+      const ex = out.find(o => o.pid === pid);
+      if (ex && qty) ex.qty = (ex.qty || 0) + qty; else if (!ex) out.push({pid, qty});
+    });
+    return out;
+  }
+
+  /* ---------- Shop actions (the tools Grok will call) ---------- */
+  function checkItems(items){
+    for (const it of items){
+      const p = prod(it.pid);
+      if (!Number.isInteger(it.qty) || it.qty <= 0) return `How many ${p.short}?`;
+      if (it.qty > p.stock) return `You only have ${p.stock} ${p.short} in stock, so I can't record ${it.qty}.`;
+    }
+    return null;
+  }
+  function takeStock(items, source){
+    items.forEach(it => {
+      const p = prod(it.pid); p.stock -= it.qty;
+      S.sales.push({pid:p.id, qty:it.qty, price:p.sell, cost:p.cost, source});
+      S.flash.add('stock-' + p.id);
+    });
+  }
+  const tools = {
+    get_products(){ return {ok:true, data:S.products}; },
+    get_inventory(){ return {ok:true, data:S.products.map(p => ({name:p.name, stock:p.stock}))}; },
+    record_sales(items){
+      const err = checkItems(items); if (err) return {ok:false, error:err};
+      takeStock(items, 'cash');
+      audit('record_sales', items.map(i => `${prod(i.pid).name} ×${i.qty}`).join(', '));
+      return {ok:true, data:items};
+    },
+    record_stock_count(items){
+      for (const it of items){
+        const p = prod(it.pid);
+        if (!Number.isInteger(it.qty) || it.qty < 0) return {ok:false, error:`How many ${p.short} are left?`};
+        if (it.qty > p.stock) return {ok:false, error:`You counted ${it.qty} ${p.short}, but my records say ${p.stock}. Did a delivery come in?`};
+      }
+      const sold = items.map(it => ({pid:it.pid, qty:prod(it.pid).stock - it.qty})).filter(s => s.qty > 0);
+      takeStock(sold, 'cash');
+      audit('record_stock_count', sold.map(i => `${prod(i.pid).name} sold ${i.qty}`).join(', ') || 'no change');
+      return {ok:true, data:sold};
+    },
+    record_credit(name, items){
+      const err = checkItems(items); if (err) return {ok:false, error:err};
+      let c = S.credit.find(x => lc(x.name) === lc(name));
+      if (!c){ c = {name, entries:[]}; S.credit.push(c); }
+      const amt = items.reduce((a, i) => a + i.qty * prod(i.pid).sell, 0);
+      takeStock(items, 'credit');
+      c.entries.push({day:0, desc:items.map(i => `${i.qty} ${prod(i.pid).short}`).join(', '), amt});
+      S.flash.add('credit-' + c.name);
+      audit('record_credit', `${c.name} +${R(amt)}`);
+      return {ok:true, data:{name:c.name, amt, balance:balance(c)}};
+    },
+    record_credit_payment(c, amount){
+      const bal = balance(c);
+      if (!(amount > 0)) return {ok:false, error:`How much did ${c.name} pay?`};
+      if (amount > bal) return {ok:false, error:`${c.name} only owes ${R(bal)}. Please check the amount.`};
+      c.entries.push({day:0, desc:'paid', amt:-amount});
+      S.payments.push(amount);
+      S.flash.add('credit-' + c.name);
+      audit('record_credit_payment', `${c.name} -${R(amount)}`);
+      return {ok:true, data:{name:c.name, balance:balance(c)}};
+    },
+    get_credit_book(){
+      return {ok:true, data:S.credit.filter(c => balance(c) > 0)
+        .map(c => ({c, bal:balance(c), since:oldestUnpaid(c), overdue:isOverdue(c)}))
+        .sort((a, b) => (b.overdue - a.overdue) || (a.since - b.since))};
+    },
+    draft_credit_reminder(c){
+      const text = `Sawubona ${c.name}, it's Thandi from the spaza. Just a friendly reminder that your book balance is ${R(balance(c))} (since ${dayLabel(oldestUnpaid(c))}). You can pay at the shop any time. Ngiyabonga!`;
+      S.reminder = {name:c.name, text, status:'draft'};
+      audit('draft_credit_reminder', c.name);
+      return {ok:true, data:S.reminder};
+    },
+    get_low_stock(){ return {ok:true, data:S.products.filter(p => p.stock <= p.min)}; },
+    get_restock_list(budget){
+      const rows = S.products.map(p => {
+        const target = Math.max(p.min, Math.ceil(p.avg * 2.5));
+        return {p, need:Math.max(0, target - p.stock), pri:p.avg * p.sell};
+      }).filter(r => r.need > 0).sort((a, b) => b.pri - a.pri);
+      let total = 0;
+      rows.forEach(r => {
+        const full = r.need * r.p.cost;
+        if (!budget || total + full <= budget){ r.qty = r.need; }
+        else { r.qty = Math.max(0, Math.floor((budget - total) / r.p.cost)); r.partial = true; }
+        r.cost = r.qty * r.p.cost; total += r.cost;
+      });
+      S.restock = {budget, rows, total};
+      audit('get_restock_list', budget ? `budget ${R(budget)}` : 'no budget');
+      return {ok:true, data:S.restock};
+    },
+    get_daily_summary(){
+      const sum = (arr, f) => arr.reduce((a, x) => a + f(x), 0);
+      const cash = S.sales.filter(s => s.source === 'cash'), cred = S.sales.filter(s => s.source === 'credit');
+      const cashRev = sum(cash, s => s.qty * s.price), credRev = sum(cred, s => s.qty * s.price);
+      const cogs = sum(S.sales, s => s.qty * s.cost), paidBack = sum(S.payments, x => x);
+      const byQty = {}; S.sales.forEach(s => byQty[s.pid] = (byQty[s.pid] || 0) + s.qty);
+      const best = Object.entries(byQty).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([id, q]) => `${prod(id).name} (${q})`);
+      return {ok:true, data:{cashRev, credRev, total:cashRev + credRev, cogs, gross:cashRev + credRev - cogs, paidBack, till:cashRev + paidBack, best, lines:S.sales.length}};
+    },
+    get_power_schedule(){ return {ok:true, data:{start:'18:00', end:'20:30', kind:'Load reduction', area:'Demo area', simulated:true}}; },
+    create_power_alert(){ S.alerted = true; audit('create_power_alert', '18:00–20:30 (simulated)'); return {ok:true}; }
+  };
+
+  /* ---------- Mock agent: stands in for Grok in this preview ---------- */
+  function agent(raw){
+    const t = lc(raw.trim());
+    const zu = /\b(ngi\w*|u\w*the|ubani|ngenzele|izinkwa|yebo|kusele|ngesikweletu|sawubona)\b/.test(t);
+    const okWord = zu ? 'Kulungile!' : 'Done.';
+    const trace = [];
+    const call = (name, fn) => { const r = fn(); trace.push({name, ok:r.ok}); return r; };
+    const lowNote = () => {
+      const low = call('get_low_stock', () => tools.get_low_stock()).data;
+      return low.length ? `<br><span class="tag">Low stock</span><br>${low.map(p => `${esc(p.name)}: ${p.stock} left (minimum ${p.min})`).join('<br>')}` : '';
+    };
+    const fail = r => `<b>I didn't change anything.</b> ${esc(r.error)}`;
+
+    if (S.reminder && S.reminder.status === 'draft' && /^(yes|yebo|ok|send|approve)/.test(t)){
+      S.reminder.status = 'approved'; S.flash.add('reminder');
+      trace.push({name:'owner approved', human:true});
+      audit('owner_approval', `reminder to ${S.reminder.name}`);
+      return {trace, html:`${okWord} Reminder to <b>${esc(S.reminder.name)}</b> approved. In the live version it goes out on WhatsApp now.<br><small>This preview doesn't send anything.</small>`};
+    }
+    if (/\bpaid\b|khokh|bhadal/.test(t)){
+      const c = findCustomer(t), amt = (t.match(/r\s?(\d+)/) || t.match(/(\d+)/) || [])[1];
+      if (!c) return {trace, html:`Who paid? I have ${S.credit.map(x => esc(x.name)).join(', ')} in the book.`};
+      const r = call('record_credit_payment', () => tools.record_credit_payment(c, +amt));
+      return {trace, html: r.ok ? `${okWord} ${esc(c.name)} paid ${R(+amt)}. Balance now <b>${R(r.data.balance)}</b>.` : fail(r)};
+    }
+    if (/owe|kweleta|credit book|ibhuku|nkolota|kolotago/.test(t)){
+      const book = call('get_credit_book', () => tools.get_credit_book()).data;
+      if (!book.length) return {trace, html:'Nobody owes you anything right now.'};
+      const total = book.reduce((a, b) => a + b.bal, 0);
+      const list = book.map(b => `<li><b>${esc(b.c.name)}</b>: ${R(b.bal)}${b.overdue ? ` · overdue since ${dayLabel(b.since)}` : ''}</li>`).join('');
+      const top = book.find(b => b.overdue);
+      let html = `People owe you <b>${R(total)}</b>:<ul>${list}</ul>`;
+      if (top){
+        const d = call('draft_credit_reminder', () => tools.draft_credit_reminder(top.c)).data;
+        html += `${esc(top.c.name)} is the most overdue. Here's a reminder you can send:<span class="q">${esc(d.text)}</span>Reply <b>"Yebo, send it"</b> to approve. I won't send anything without your OK.`;
+      }
+      return {trace, html};
+    }
+    if (/sikweletu|sekoloto|tshikolodo|on credit|\bcredit\b|on (the )?book|\btook\b|uthathe/.test(t)){
+      const c = findCustomer(t);
+      const m = raw.trim().match(/^([A-Z][\w']+(?:\s[A-Z][\w']+)?)/);
+      const name = c ? c.name : (m ? m[1] : null);
+      const items = parseItems(t);
+      if (!name) return {trace, html:'Who took it on credit?'};
+      if (!items.length) return {trace, html:`What did ${esc(name)} take?`};
+      call('get_products', () => tools.get_products());
+      const r = call('record_credit', () => tools.record_credit(name, items));
+      if (!r.ok) return {trace, html:fail(r)};
+      return {trace, html:`${okWord} Wrote <b>${R(r.data.amt)}</b> in the book for ${esc(r.data.name)}. They now owe <b>${R(r.data.balance)}</b>.${lowNote()}`};
+    }
+    if (/buy|thenga|wholesal|shopping|restock|order/.test(t)){
+      const b = (t.match(/r\s?(\d+)/) || t.match(/(\d+)\s?rand/) || [])[1];
+      const d = call('get_restock_list', () => tools.get_restock_list(b ? +b : null)).data;
+      const rows = d.rows.filter(r => r.qty > 0);
+      if (!rows.length) return {trace, html:'Your stock looks fine for the next two days. No need to buy anything.'};
+      const list = rows.map(r => `<li>${r.qty} × ${esc(r.p.name)} = ${R(r.cost)}${r.partial ? ' (cut to fit budget)' : ''}</li>`).join('');
+      const skipped = d.rows.filter(r => r.qty === 0).map(r => esc(r.p.name));
+      return {trace, html:`Based on the last 7 days, buy this for the next two days:<ul>${list}</ul>Total <b>${R(d.total)}</b>${d.budget ? `, leaving ${R(d.budget - d.total)} of your ${R(d.budget)}` : ''}.${skipped.length ? `<br>Skipped to stay in budget: ${skipped.join(', ')}.` : ''}`};
+    }
+    if (/cash.?up|how did we do|sihambe kanjani|summary/.test(t)){
+      const d = call('get_daily_summary', () => tools.get_daily_summary()).data;
+      if (!d.lines) return {trace, html:'No sales recorded today yet. Tell me what you sold, e.g. "today: bread 6, milk 4".'};
+      const low = call('get_low_stock', () => tools.get_low_stock()).data;
+      return {trace, html:`<span class="tag">Cash-up · ${dayLabel(0)}</span><br>Sales: <b>${R(d.total)}</b> (${R(d.cashRev)} cash, ${R(d.credRev)} on credit)<br>Cost of stock sold: ${R(d.cogs)}<br>Gross profit: <b>${R(d.gross)}</b><br>Cash in the till: <b>${R(d.till)}</b>${d.paidBack ? ` (includes ${R(d.paidBack)} credit paid back)` : ''}<br>Best sellers: ${esc(d.best.join(', '))}${low.length ? `<br>Restock: ${low.map(p => esc(p.name)).join(', ')}` : ''}<br><small>Gross profit is before rent, transport and other costs.</small>`};
+    }
+    if (/power|ugesi|outage|load/.test(t)){
+      const s = call('get_power_schedule', () => tools.get_power_schedule()).data;
+      return {trace, html:`Next interruption: <b>${s.start}–${s.end}</b> today (${s.kind}, ${s.area}).<br><small>Simulated schedule for the demo.</small>`};
+    }
+    if (/\bleft\b|kusele|sisele|zisele/.test(t)){
+      const items = parseItems(t);
+      if (!items.length || items.some(i => i.qty === null)) return {trace, html:'Which item, and how many are left? e.g. "bread 3 left".'};
+      const r = call('record_stock_count', () => tools.record_stock_count(items));
+      if (!r.ok) return {trace, html:fail(r)};
+      const sold = r.data.map(s => `${s.qty} ${esc(prod(s.pid).short)}`).join(', ');
+      return {trace, html:`${okWord} ${sold ? `That means you sold ${sold}. Recorded.` : 'No change since the last count.'}${lowNote()}`};
+    }
+    if (/stock|how many|amangaki|masheya|inventory/.test(t)){
+      const d = call('get_inventory', () => tools.get_inventory()).data;
+      return {trace, html:`In stock now:<ul>${d.map(p => `<li>${esc(p.name)}: ${p.stock}</li>`).join('')}</ul>`};
+    }
+    const items = parseItems(t);
+    if (items.length && /today|sold|dayise|thengis|rekiš|rekis|rengis|sales|\d/.test(t)){
+      if (items.some(i => i.qty === null)) return {trace, html:`How many ${items.filter(i => i.qty === null).map(i => esc(prod(i.pid).short)).join(' and ')}?`};
+      call('get_products', () => tools.get_products());
+      const r = call('record_sales', () => tools.record_sales(items));
+      if (!r.ok) return {trace, html:fail(r)};
+      const tot = items.reduce((a, i) => a + i.qty * prod(i.pid).sell, 0);
+      return {trace, html:`${okWord} Recorded ${items.map(i => `${i.qty} ${esc(prod(i.pid).short)}`).join(', ')} = <b>${R(tot)}</b>.${lowNote()}`};
+    }
+    return {trace, html:`I can record sales, credit and stock counts, do your cash-up, make a wholesaler list and show who owes you.<br>Try "bread 3 left" or "Lerato paid R50".`};
+  }
+
+  /* ---------- Rendering ---------- */
+  function renderChat(typing){
+    const log = $('log');
+    const ticks = '<span class="ic" aria-label="Read"><svg width="17" height="11" viewBox="0 0 18 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6l3.2 3.2L11 1.5"/><path d="M7.6 8.7l.5.5L16 1.5"/></svg></span>';
+    log.innerHTML = `<div class="daychip">Today</div><div class="sysmsg">Demo chat. This preview isn't connected to WhatsApp, and nothing here is sent.</div>` + S.chat.map(m => {
+      const tr = m.trace && m.trace.length ? `<div class="trace"><span class="lbl">Agent steps</span>${m.trace.map(x => `<span class="tool ${x.human ? 'human' : x.ok ? '' : 'fail'}">${esc(x.name)}${x.human ? '' : x.ok ? ' ✓' : ' ✗'}</span>`).join('')}</div>` : '';
+      return `<div class="msg ${m.from}">${m.html}${tr}<span class="time">${hhmm(m.time)}${m.from === 'owner' ? ticks : ''}</span></div>`;
+    }).join('');
+    log.scrollTop = log.scrollHeight;
+    $('chat-sub').textContent = typing ? 'typing…' : 'online';
+    $('sbtime').textContent = hhmm(S.clock);
+
+    const next = STEPS.findIndex((s, i) => !S.used[i]);
+    $('chips').innerHTML = '<span class="lbl">Demo</span>' + STEPS.map((s, i) =>
+      `<button type="button" class="chip${S.used[i] ? ' done' : ''}${i === next ? ' next' : ''}" data-i="${i}"><i>${s.hint}</i>${esc(s.text)}</button>`
+    ).join('') + `<button type="button" class="chip" data-power="1"><i>Bonus</i>Power alert</button>`;
+  }
+
+  function renderDash(){
+    const sum = tools.get_daily_summary().data;
+    const book = tools.get_credit_book().data;
+    const owed = book.reduce((a, b) => a + b.bal, 0), overdue = book.filter(b => b.overdue).length;
+    const low = tools.get_low_stock().data;
+    $('kpis').innerHTML = [
+      {k:'Sales today', v:R(sum.total), s:`${R(sum.cashRev)} cash · ${R(sum.credRev)} credit`},
+      {k:'Gross profit', v:R(sum.gross), s:'before running costs'},
+      {k:'Owed to you', v:R(owed), s:`${book.length} people · ${overdue} overdue`, attn:overdue > 0},
+      {k:'Low stock', v:String(low.length), s:low.length ? low.map(p => p.name.split(' ')[0]).join(', ') : 'all good', attn:low.length > 0}
+    ].map(x => `<div class="kpi${x.attn ? ' attn' : ''}"><span class="k">${x.k}</span><span class="v">${x.v}</span><span class="s">${esc(x.s)}</span></div>`).join('');
+
+    $('stock-sub').textContent = `${S.products.reduce((a, p) => a + p.stock, 0)} items on the shelf`;
+    $('stock').innerHTML = `<table><thead><tr><th>Product</th><th class="num">Left</th><th class="num">Min</th><th class="num">Sell / cost</th><th></th></tr></thead><tbody>${
+      S.products.map(p => {
+        const isLow = p.stock <= p.min, pct = Math.min(100, Math.round(p.stock / (p.min * 3) * 100));
+        return `<tr class="${S.flash.has('stock-' + p.id) ? 'flash' : ''}"><td>${esc(p.name)}<div class="bar"><i class="${isLow ? 'low' : ''}" style="width:${pct}%"></i></div></td><td class="num"><b>${p.stock}</b></td><td class="num">${p.min}</td><td class="num">${R(p.sell)} / ${R(p.cost)}</td><td class="num"><span class="st ${isLow ? 'bad' : 'ok'}">${isLow ? 'Low' : 'OK'}</span></td></tr>`;
+      }).join('')}</tbody></table>`;
+
+    const rows = book.map(b => `<div class="row ${S.flash.has('credit-' + b.c.name) ? 'flash' : ''}"><span class="who">${esc(b.c.name)}</span><span class="since">since ${dayLabel(b.since)}</span><span class="amt">${R(b.bal)}</span><span class="st ${b.overdue ? 'bad' : 'ok'}">${b.overdue ? 'Overdue' : 'OK'}</span></div>`).join('');
+    const rem = S.reminder ? `<div class="reminder ${S.flash.has('reminder') ? 'flash' : ''}"><div class="rh"><span>Reminder to ${esc(S.reminder.name)}</span><span class="st ${S.reminder.status === 'approved' ? 'ok' : 'warn'}">${S.reminder.status === 'approved' ? 'Approved by Thandi' : 'Waiting for your OK'}</span></div>${esc(S.reminder.text)}</div>` : '';
+    $('credit').innerHTML = `<div class="ledger"><div class="lh"><span>Name</span><span>Since</span><span style="text-align:right">Owes</span><span></span></div>${rows || '<div class="row"><span class="since">Nobody owes you anything.</span></div>'}<div class="total"><span>Total owed</span><b>${R(owed)}</b></div></div>${rem}`;
+
+    if (!S.restock){
+      $('restock-sub').textContent = 'for tomorrow';
+      $('restock').innerHTML = `<div class="empty">Ask HlelaPlan what to buy and the list appears here, sized to your budget.<button class="btn" type="button" data-send="What must I buy tomorrow? I have R600">Ask "What must I buy tomorrow? I have R600"</button></div>`;
+    } else {
+      const d = S.restock, rs = d.rows.filter(r => r.qty > 0);
+      $('restock-sub').textContent = d.budget ? `budget ${R(d.budget)}` : 'no budget set';
+      $('restock').innerHTML = `<div class="tbl-wrap"><table class="slip"><thead><tr><th>Qty</th><th>Item</th><th class="num">@</th><th class="num">Total</th></tr></thead><tbody>${
+        rs.map(r => `<tr><td>${r.qty}</td><td>${esc(r.p.name)}${r.partial ? ' *' : ''}</td><td class="num">${R(r.p.cost)}</td><td class="num">${R(r.cost)}</td></tr>`).join('')
+      }</tbody><tfoot><tr><td colspan="3">Total</td><td class="num">${R(d.total)}</td></tr>${d.budget ? `<tr><td colspan="3">Left from budget</td><td class="num">${R(d.budget - d.total)}</td></tr>` : ''}</tfoot></table></div>`;
+    }
+
+    $('power').innerHTML = `<div class="power"><div><div class="when">18:00–20:30</div><div style="color:var(--muted);font-size:13.5px">Today · load reduction · demo area</div></div><span class="st ${S.alerted ? 'ok' : 'warn'}">${S.alerted ? 'Alert sent' : 'Alert not sent yet'}</span></div>${S.alerted ? '' : '<button class="btn" type="button" data-power="1">Send the alert now (simulated)</button>'}`;
+
+    $('audit').innerHTML = S.audit.length ? S.audit.map(a => `<div>${hhmm(a.time)} <b>${esc(a.tool)}</b> ${esc(a.note)}</div>`).join('') : '<div>No changes yet. Send a message to start.</div>';
+    S.flash.clear();
+  }
+
+  function render(typing){ renderChat(typing); renderDash(); }
+
+  let busy = false;
+  function send(text){
+    text = text.trim(); if (!text || busy) return;
+    const idx = STEPS.findIndex(s => s.text === text); if (idx > -1) S.used[idx] = true;
+    S.clock += 2; S.chat.push({from:'owner', html:esc(text), time:S.clock});
+    busy = true; renderChat(true);
+    const delay = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650;
+    setTimeout(() => {
+      const r = agent(text);
+      S.chat.push({from:'bot', html:r.html, trace:r.trace, time:S.clock});
+      busy = false; render(false);
+    }, delay);
+  }
+  function powerAlert(){
+    if (busy) return;
+    const trace = [];
+    const s = tools.get_power_schedule().data; trace.push({name:'get_power_schedule', ok:true});
+    const milk = prod('milk');
+    tools.create_power_alert(); trace.push({name:'create_power_alert', ok:true});
+    S.clock += 1;
+    S.chat.push({from:'bot', alert:true, trace, time:S.clock, html:`<span class="tag">Power alert · simulated</span><br>Heads up Thandi, power is scheduled off <b>${s.start}–${s.end}</b> today (${lc(s.kind)}).<ul><li>Keep the fridge closed. Your ${milk.stock} bottles of milk stay cold for about 4 hours if you don't open it.</li><li>Charge the card machine and your phone now.</li><li>Put a torch or candles by the till.</li><li>Take card payments before ${s.start} in case the network drops.</li></ul>`});
+    render(false);
+  }
+
+  function greet(){
+    S.chat.push({from:'bot', time:S.clock, html:`Sawubona Thandi! I keep your stock, credit book and cash-up. Tell me what happened in the shop, in English, isiZulu, Sepedi or Tshivenda. Tap a suggestion below to run the demo.`});
+  }
+
+  $('compose').addEventListener('submit', e => { e.preventDefault(); const v = $('msg').value; $('msg').value = ''; send(v); });
+  document.addEventListener('click', e => {
+    const chip = e.target.closest('[data-i]'); if (chip){ send(STEPS[+chip.dataset.i].text); return; }
+    if (e.target.closest('[data-power]')){ powerAlert(); return; }
+    const s = e.target.closest('[data-send]'); if (s) send(s.dataset.send);
+  });
+  $('reset').addEventListener('click', () => { S = seed(); greet(); render(false); });
+
+  greet(); render(false);
+})();
+</script>

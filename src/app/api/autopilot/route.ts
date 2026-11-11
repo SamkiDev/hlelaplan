@@ -1,0 +1,26 @@
+import { NextResponse } from "next/server";
+import { getAgent } from "@/lib/agent";
+import { runAutopilot } from "@/lib/agent/autopilot";
+import { getStore } from "@/lib/shop/store";
+import { sendWhatsApp } from "@/lib/whatsapp";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Runs the autopilot once: checks the shop and messages the owner if something needs attention.
+ * Call it from a scheduler every 15 minutes or so (e.g. Vercel Cron or cron-job.org) with
+ * the header  Authorization: Bearer <CRON_SECRET>.
+ */
+async function run(req: Request) {
+  const secret = process.env.CRON_SECRET;
+  if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) {
+    return NextResponse.json({ error: "Not authorised." }, { status: 401 });
+  }
+  const store = getStore();
+  const result = await runAutopilot(store, getAgent());
+  const whatsapp = await sendWhatsApp(result.messages.map((m) => m.text));
+  return NextResponse.json({ ...result, whatsapp });
+}
+
+export const GET = run;
+export const POST = run;
