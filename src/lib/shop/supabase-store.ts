@@ -24,6 +24,7 @@ export class SupabaseStore implements ShopStore {
     const shopId = this.shopId;
     const shops = await this.q<Record<string, unknown>[]>(this.db.from("shops").select("*").eq("id", shopId));
     if (!shops.length) {
+      // First run on a new database: seed the demo shop once.
       await this.reset();
       return this.load();
     }
@@ -105,11 +106,21 @@ export class SupabaseStore implements ShopStore {
   }
 
   /** Wipes this shop's data and loads Thandi's demo shop again. */
+  /**
+   * Clears this shop's data and loads Thandi's demo shop again. The shop row itself is kept
+   * (upserted, never deleted), so a dashboard refresh in the middle of a reset can't mistake the
+   * shop for missing and seed a second copy on live time.
+   */
   async reset(demoClock: string | null = null): Promise<void> {
     const shopId = this.shopId;
-    await this.q(this.db.from("shops").delete().eq("id", shopId)); // cascades to every table
     const seed = buildSeed();
-    await this.q(this.db.from("shops").insert({ id: shopId, name: seed.shop.name, owner_name: seed.shop.ownerName, location: seed.shop.location, has_fridge: seed.shop.hasFridge, demo_clock: demoClock }));
+    await this.q(
+      this.db.from("shops").upsert({ id: shopId, name: seed.shop.name, owner_name: seed.shop.ownerName, location: seed.shop.location, has_fridge: seed.shop.hasFridge, demo_clock: demoClock, settings: {} }),
+    );
+    // Children before parents, because of the foreign keys.
+    for (const table of ["reminders", "payments", "credit_entries", "sales", "audit_log", "power_alerts", "agent_events", "chat_messages", "processed_requests", "customers", "products"]) {
+      await this.q(this.db.from(table).delete().eq("shop_id", shopId));
+    }
     await this.q(this.db.from("products").insert(seed.products.map((p) => ({ id: p.id, shop_id: shopId, slug: p.slug, name: p.name, short_name: p.shortName, sell_cents: p.sellCents, cost_cents: p.costCents, stock: p.stock, min_stock: p.minStock }))));
     await this.q(this.db.from("customers").insert(seed.customers.map((c) => ({ id: c.id, shop_id: shopId, name: c.name }))));
     await this.q(this.db.from("credit_entries").insert(seed.creditEntries.map((e) => ({ id: e.id, shop_id: shopId, customer_id: e.customerId, amount_cents: e.amountCents, description: e.description, created_at: e.createdAt }))));
