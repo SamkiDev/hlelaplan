@@ -8,7 +8,12 @@ export function dashboardData(snap: Snapshot, budgetRand?: number) {
   const restock = A.getRestockList(snap, { budgetRand });
   const power = A.getPowerSchedule(snap);
   const book = A.creditBook(snap);
-  const latestReminder = [...snap.reminders].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const owing = new Set(book.map((r) => r.customerId));
+  // A reminder only matters while the customer still owes money. Once they pay, hide the stale draft.
+  // On equal timestamps (the demo clock is frozen) the later action wins.
+  const latestReminder = snap.reminders
+    .filter((r) => owing.has(r.customerId))
+    .reduce<(typeof snap.reminders)[number] | undefined>((best, r) => (!best || r.createdAt >= best.createdAt ? r : best), undefined);
 
   return {
     shop: snap.shop,
@@ -46,7 +51,7 @@ export function dashboardData(snap: Snapshot, budgetRand?: number) {
       .map((e) => ({ id: e.id, createdAt: e.createdAt, time: clockTime(e.createdAt), trigger: e.trigger, reasoning: e.reasoning, actions: e.actions })),
     clock: { time: clockTime(snap.now), demo: snap.demoClock !== null },
     settings: snap.settings,
-    waitingForOk: new Set(snap.reminders.filter((r) => r.status === "draft").map((r) => r.customerId)).size,
+    waitingForOk: new Set(snap.reminders.filter((r) => r.status === "draft" && owing.has(r.customerId)).map((r) => r.customerId)).size,
   };
 }
 
