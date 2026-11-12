@@ -1,6 +1,6 @@
 # HlelaPlan Project Status
 
-12 Nov 2026 · Exported from the team status doc (claude.ai/artifact/G6GMS19JRwGJPQy84xjPaH)
+12 Nov 2026
 
 ## Summary
 

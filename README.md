@@ -4,10 +4,10 @@
 
 All shop data is made up (Thandi's Spaza Shop).
 
-**Team docs** (private links; share them from each page's Share menu):
-- [Pitch deck](https://claude.ai/artifact/A23yRzva7S1ym2htBzitHq): 15 slides with speaker notes
-- [Project status](https://claude.ai/artifact/G6GMS19JRwGJPQy84xjPaH): what works, what doesn't, risks, what Grok Bot will do, next steps, pre-event checklist
-- [Workflow diagrams](https://claude.ai/artifact/Nzc2kGhZkVCj4SAGvGf3BR): the agent loop and the daily cycle
+**Team docs** (in this repo):
+- [Pitch deck](docs/deck/README.md): 15 slides with speaker notes
+- [Project status](docs/project-status.md): what works, what doesn't, risks, what Grok Bot will do, next steps, pre-event checklist
+- [Workflow diagrams](docs/workflow.html): the agent loop and the daily cycle
 
 ## Run it
 

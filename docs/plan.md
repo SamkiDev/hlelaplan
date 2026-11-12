@@ -125,14 +125,13 @@ Supabase Postgres  +  simulated power schedule
 Web dashboard (stock, credit book, cash-up, alerts)
 ```
 
-- **Claude Code is only the development assistant.** The product never runs on Claude.
 - **Mock agent:** a simple rule-based stand-in so the workflows can be tested before Grok access.
 - **Grok adapter:** an empty slot until the organisers publish how Grok Bot Agents connect. Don't invent endpoints.
 - **Proactive alerts** (low stock, closing-time cash-up, power) run as Vercel Cron jobs.
 
 ## 9. Stack
 
-Clickable prototype: `prototype/index.html` (published as a private artifact).
+Clickable prototype: `prototype/index.html`.
 
 | Piece | Choice | Why |
 |-------|--------|-----|

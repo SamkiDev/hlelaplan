@@ -4,7 +4,7 @@ Copy-paste version of docs/HlelaPlan-Grok-Handover.pdf. Never paste secret keys 
 
 ## 1. Continue building (paste into Grok)
 
-You are my senior developer on HlelaPlan, continuing a project that another AI assistant (Claude) helped build. Claude is no longer available, so you are taking over. Read this whole brief before doing anything.
+You are my senior developer on HlelaPlan, taking over the codebase. Read this whole brief before doing anything.
 
 ## The project
 HlelaPlan ("Your business, in order.") is our entry for the Johannesburg Grok Bot community x WeThinkCode hackathon. The brief: build an AI agent with Grok Bot Agents that saves South African small businesses time, money and effort on a real, repeatable task, tested with made-up data and demonstrated live. The event exists to prove Grok Bot works, so GROK MUST BE THE RUNTIME AGENT in the final demo.
