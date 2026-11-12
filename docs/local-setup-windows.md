@@ -158,6 +158,27 @@ Open `http://<pc-ip>:3000`. Next.js prints the network URL on startup.
 Next 15.5 logs a cross-origin warning for `/_next/*`; if assets ever fail to load from a
 phone, add `allowedDevOrigins` to `next.config.ts` (dev only).
 
+### Voice input
+
+The **Today** page starts with a large recorder. Tap the mic, speak, check the words, then send —
+the same `/api/chat` pipeline and shop tools run, so the dashboard and WhatsApp stay in step.
+Replies can be read out loud with the browser's speech engine.
+
+- **On the laptop (`http://localhost:3000`)** this works out of the box in Chrome or Edge: the
+  browser turns speech into text, no key needed. Pick isiZulu, Sepedi, Tshivenda, Afrikaans or
+  English above the mic. Which languages the browser actually hears depends on the device.
+- **On a phone over plain `http://<pc-ip>:3000`** the browser blocks the microphone, because it
+  only allows it on HTTPS or localhost. Until the app is deployed behind HTTPS, use the phone
+  keyboard's microphone key to dictate into the "Or type it here" box. Android's Gboard supports
+  isiZulu and other local languages.
+- **Browsers without a speech engine** (for example Firefox) post the recording to
+  `/api/voice/transcribe`. That needs an OpenAI-compatible speech-to-text key in `.env.local`:
+  `STT_API_KEY`, and optionally `STT_BASE_URL` (Groq: `https://api.groq.com/openai/v1`) and
+  `STT_MODEL` (Groq: `whisper-large-v3-turbo`). Whisper understands isiZulu and Afrikaans well;
+  Sepedi and Tshivenda are left to auto-detect.
+- Real **WhatsApp voice notes** still need the WhatsApp channel connected first. Once Twilio is
+  live, the same transcription endpoint can be pointed at downloaded voice notes.
+
 ## 5. Useful commands
 
 | Command | What it does |

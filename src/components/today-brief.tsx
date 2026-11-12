@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { VoiceRecorder } from "./voice-recorder";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -43,7 +44,7 @@ interface Item {
   href?: string;
 }
 
-export function TodayBrief({ data, onOpen }: { data: any; onOpen: (view: string) => void }) {
+export function TodayBrief({ data, onOpen, onChanged }: { data: any; onOpen: (view: string) => void; onChanged?: () => void }) {
   const shop = data.shop;
   const s = data.summary;
   const book = data.creditBook;
@@ -155,6 +156,8 @@ export function TodayBrief({ data, onOpen }: { data: any; onOpen: (view: string)
 
   return (
     <div className="today">
+      <VoiceRecorder onChanged={onChanged} />
+
       <section className="brief" aria-label="HlelaPlan's briefing for today">
         <header className="brief-top">
           <div className="brief-avatar" aria-hidden="true">H</div>

@@ -19,7 +19,7 @@ npm run dev
 Open http://localhost:3000 and pick a view. With no settings it uses in-memory demo data and the mock agent.
 
 - **`/whatsapp`**: the shop owner's phone. Open it on a real phone or in a second window. `/whatsapp?clean` hides the demo buttons.
-- **`/dashboard`**: the web app, with the **demo clock** that drives the day.
+- **`/dashboard`**: the web app, with the **demo clock** that drives the day. The **Today** page opens with a **voice recorder**: tap the mic, speak in English, isiZulu, Sepedi, Tshivenda or Afrikaans, check the words, and HlelaPlan updates the shop. Replies can be read out loud. See [voice input](docs/local-setup-windows.md#voice-input) for HTTPS and local-language notes.
 
 Both views share the same conversation and update live.
 

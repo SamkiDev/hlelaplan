@@ -238,7 +238,7 @@ function Dashboard({ data, budget, setBudget, onChanged, notify }: { data: Data 
       </nav>
 
       <section className="dash" aria-label="Shop dashboard">
-        {view === "dash-today" && <TodayBrief data={data} onOpen={openView} />}
+        {view === "dash-today" && <TodayBrief data={data} onOpen={openView} onChanged={onChanged} />}
 
         {view === "dash-loop" && <CycleStrip messages={recent} events={data.autopilot} />}
 

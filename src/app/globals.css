@@ -235,6 +235,71 @@ button{font:inherit;cursor:pointer}
 .brief-quick{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:2px 0}
 .brief-quick > span{font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-right:2px}
 .brief-quick .btn{padding:4px 10px;font-size:12.5px;border-radius:8px}
+
+/* Voice recorder: one big mic for owners who would rather talk than type */
+.voice{grid-column:1/-1;background:linear-gradient(180deg,var(--brand-soft),var(--surface) 72%);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:11px;box-shadow:inset 4px 0 0 var(--brand)}
+.voice.live{border-color:var(--pop);box-shadow:inset 4px 0 0 var(--pop)}
+.voice-top{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 18px}
+.voice-kicker{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--brand)}
+.voice-head h2{margin:1px 0 2px;font-size:23px;font-weight:850;font-stretch:82%;line-height:1.08}
+.voice-head p{margin:0;font-size:13.5px;color:var(--muted);max-width:60ch}
+.voice-speak{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 11px;white-space:nowrap}
+.voice-speak input{width:15px;height:15px;accent-color:var(--brand)}
+.voice-langs{display:flex;flex-wrap:wrap;gap:6px}
+.voice-langs button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;font-weight:600}
+.voice-langs button:hover{border-color:var(--brand)}
+.voice-langs button.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.voice-langs button:disabled{opacity:.55}
+.voice-stage{display:flex;align-items:center;gap:16px;padding:2px 0}
+.voice-mic{position:relative;width:86px;height:86px;flex:none;border-radius:50%;border:0;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;box-shadow:0 8px 22px rgba(23,71,201,.28);transition:transform .12s ease,background .15s ease}
+.voice-mic svg{width:38px;height:38px}
+.voice-mic:hover{transform:scale(1.03)}
+.voice-mic:active{transform:scale(.97)}
+.voice-mic:disabled{opacity:.6}
+.voice-stage.recording .voice-mic,.voice-stage.starting .voice-mic{background:var(--pop);color:#fff;box-shadow:0 8px 22px rgba(224,58,28,.3)}
+.voice-stage.recording .voice-mic::before,.voice-stage.recording .voice-mic::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--pop);opacity:.5}
+.voice-stage.recording .voice-mic::after{inset:-16px;opacity:.25}
+@media (prefers-reduced-motion:no-preference){
+  .voice-stage.recording .voice-mic::before{animation:voicepulse 1.8s ease-out infinite}
+  .voice-stage.recording .voice-mic::after{animation:voicepulse 1.8s .6s ease-out infinite}
+  @keyframes voicepulse{0%{transform:scale(.96);opacity:.55}100%{transform:scale(1.2);opacity:0}}
+}
+.voice-status{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.voice-status b{font-size:16px;font-weight:750}
+.voice-status span{font-size:13px;color:var(--muted)}
+.voice-timer{font-family:var(--mono);font-size:15px;font-weight:600;color:var(--pop);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:4px 9px;font-variant-numeric:tabular-nums}
+.voice-transcript{margin:0;padding:10px 12px;border:1px dashed var(--line);border-radius:11px;background:var(--surface);font-size:15px;line-height:1.45;min-height:44px}
+.voice-review{display:flex;flex-direction:column;gap:7px}
+.voice-review>label{font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.voice-review textarea{width:100%;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:9px 11px;font:inherit;font-size:16px;line-height:1.4;resize:vertical}
+.voice-review textarea:focus{outline:2px solid var(--brand-soft);border-color:var(--brand)}
+.voice-actions{display:flex;flex-wrap:wrap;gap:8px}
+.voice-actions .btn{font-size:14px;padding:8px 14px}
+.voice-notice{margin:0;font-size:13px;line-height:1.45;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--muted)}
+.voice-notice.bad{border-color:var(--bad);background:var(--bad-soft);color:var(--bad);font-weight:600}
+.voice-chat{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;padding-right:2px}
+.voice-turn{display:flex;flex-direction:column;gap:3px;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+.voice-turn.you{background:var(--surface-2);border-style:dashed}
+.voice-turn .voice-who{font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.voice-turn p{margin:0;font-size:14.5px;line-height:1.45}
+.voice-turn .btn{align-self:flex-start;padding:1px 8px;font-size:12px;margin-top:2px;display:inline-flex;align-items:center;gap:4px}
+.voice-turn .btn svg{width:11px;height:11px}
+.voice-tools{display:flex;flex-wrap:wrap;gap:4px}
+.voice-tools .tool{font-family:var(--mono);font-size:10.5px;color:var(--ok);background:var(--ok-soft);border-radius:6px;padding:1px 6px}
+.voice-type{display:flex;gap:8px}
+.voice-type input{flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:9px 12px;font:inherit;font-size:15px}
+.voice-type input:focus{outline:2px solid var(--brand-soft);border-color:var(--brand)}
+.voice-type .btn{white-space:nowrap}
+@media (max-width:620px){
+  .voice{padding:14px}
+  .voice-stage{gap:12px}
+  .voice-mic{width:76px;height:76px}
+  .voice-mic svg{width:34px;height:34px}
+  .voice-status b{font-size:15px}
+  .voice-type{flex-wrap:wrap}
+  .voice-type input{flex:1 1 100%}
+  .voice-type .btn{flex:1}
+}
 .act-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
 @media (max-width:980px){.act-grid{grid-template-columns:minmax(0,1fr)}}
 .act-panel{gap:10px}
