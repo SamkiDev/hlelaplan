@@ -77,6 +77,10 @@ autopilot.
 
 Press **Deploy**. When the build finishes, open the URL and check:
 
+> Environment variables are read when a deployment is created. If you add or change one later,
+> redeploy (`vercel --prod`) — existing deployments keep the old values.
+
+
 - `/dashboard` shows Thandi's shop and the voice recorder says
   **Server voice · Gemini · all five languages**.
 - A sale typed in `/whatsapp` appears on `/dashboard` within a refresh, and the other way round.
@@ -109,6 +113,9 @@ curl -H "Authorization: Bearer $CRON_SECRET" https://<your-project>.vercel.app/a
 ```
 
 Without `CRON_SECRET`, the endpoint returns `503` in production on purpose.
+
+If you deployed with the CLI, pushes to GitHub do not redeploy automatically. Run `vercel git connect`
+once, or deploy with `vercel --prod` after each push.
 
 ## 6. Security notes
 
