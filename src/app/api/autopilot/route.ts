@@ -13,7 +13,16 @@ export const dynamic = "force-dynamic";
  */
 async function run(req: Request) {
   const secret = process.env.CRON_SECRET;
-  if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!secret) {
+    // On a public deployment, an unauthenticated autopilot endpoint lets anyone
+    // burn the AI quota and send WhatsApp messages. Refuse until it is set.
+    if (process.env.NODE_ENV === "production") {
+      return NextResponse.json(
+        { error: "Set CRON_SECRET before running the autopilot in production." },
+        { status: 503 },
+      );
+    }
+  } else if (req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Not authorised." }, { status: 401 });
   }
   const store = getStore();

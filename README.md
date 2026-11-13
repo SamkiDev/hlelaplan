@@ -90,9 +90,19 @@ Copy `.env.example` to `.env.local`. Everything is optional:
 
 ## Deploying to Vercel
 
-1. Push to GitHub and import the repo in Vercel.
-2. Add the environment variables above. **Use Supabase on Vercel**: in-memory data isn't shared between serverless instances.
-3. The Vercel URL is the public address Grok Bot and Twilio call.
+Full walkthrough: [docs/deploy-vercel.md](docs/deploy-vercel.md).
+
+1. Run `supabase/schema.sql` in a Supabase project, then set `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY`. **Use Supabase on Vercel**: in-memory data isn't shared between
+   serverless instances.
+2. Import the repo in Vercel and add the environment variables. At minimum:
+   `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `CRON_SECRET` and
+   `ALLOW_DEMO_RESET=false`. Add `TOOLS_API_KEY` so strangers can't call `/api/tools/*` (the
+   dashboard's own same-origin writes keep working).
+3. Deploy. Vercel gives you HTTPS, so the phone microphone works at
+   `https://<your-project>.vercel.app/dashboard`. A daily cron at 05:00 UTC (07:00 in Johannesburg)
+   runs the autopilot; `vercel.json` has the schedule.
+4. Point the Twilio WhatsApp sandbox at `https://<your-project>.vercel.app/api/whatsapp`.
 
 ## Rules the app enforces
 

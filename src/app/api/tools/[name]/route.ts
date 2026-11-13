@@ -5,13 +5,36 @@ import { isToolName, runTool } from "@/lib/shop/tools";
 
 export const dynamic = "force-dynamic";
 
+function sameOrigin(req: Request): boolean {
+  if (req.headers.get("sec-fetch-site") === "same-origin") return true;
+  const origin = req.headers.get("origin");
+  if (!origin) return false;
+  try {
+    const url = new URL(req.url);
+    const proto = req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
+    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? url.host;
+    const from = new URL(origin);
+    return from.protocol === `${proto}:` && from.host === host;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The dashboard calls this endpoint from the browser, so same-origin requests are allowed.
+ * Anything else needs TOOLS_API_KEY (or is refused in production), so a public deployment
+ * can't be run by a stranger with curl.
+ */
 function authorised(req: Request): boolean {
   const expected = process.env.TOOLS_API_KEY;
-  if (!expected) return true; // open in local development; set TOOLS_API_KEY before deploying
   const given = req.headers.get("x-hlelaplan-key") ?? "";
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
+  if (expected) {
+    const a = Buffer.from(given);
+    const b = Buffer.from(expected);
+    if (a.length === b.length && timingSafeEqual(a, b)) return true;
+    return sameOrigin(req);
+  }
+  return process.env.NODE_ENV !== "production" || sameOrigin(req);
 }
 
 /**
