@@ -164,18 +164,26 @@ The **Today** page starts with a large recorder. Tap the mic, speak, check the w
 the same `/api/chat` pipeline and shop tools run, so the dashboard and WhatsApp stay in step.
 Replies can be read out loud with the browser's speech engine.
 
-- **On the laptop (`http://localhost:3000`)** this works out of the box in Chrome or Edge: the
-  browser turns speech into text, no key needed. Pick isiZulu, Sepedi, Tshivenda, Afrikaans or
-  English above the mic. Which languages the browser actually hears depends on the device.
+- **Local languages need the server voice.** Chrome's built-in recogniser advertises isiZulu,
+  Sepedi and Tshivenda, then quietly transcribes them as English. Whisper (OpenAI/Groq) cannot
+  hear them either — only Afrikaans. The recorder therefore sends every language to
+  `/api/voice/transcribe` when a server engine is configured.
+- **Set up the free Gemini key (recommended, no card):**
+  1. Open <https://aistudio.google.com/apikey> and create an API key.
+  2. Add `GEMINI_API_KEY=...` to `.env.local`.
+  3. Restart `npm start`. The recorder should show
+     “Server voice · Gemini · all five languages”.
+  Gemini supports isiZulu, Sepedi, Tshivenda, Afrikaans and English. The free tier is enough for
+  testing a shop. `STT_MODEL` defaults to `gemini-3.1-flash-lite` (the free tier currently answers
+  “high demand” on the larger Flash models); change it if Google renames models.
+- **Whisper route (optional).** `STT_PROVIDER=openai` with `STT_API_KEY` still works for English
+  and Afrikaans only. The recorder now warns instead of silently returning English for the other
+  languages.
 - **On a phone over plain `http://<pc-ip>:3000`** the browser blocks the microphone, because it
   only allows it on HTTPS or localhost. Until the app is deployed behind HTTPS, use the phone
   keyboard's microphone key to dictate into the "Or type it here" box. Android's Gboard supports
   isiZulu and other local languages.
-- **Browsers without a speech engine** (for example Firefox) post the recording to
-  `/api/voice/transcribe`. That needs an OpenAI-compatible speech-to-text key in `.env.local`:
-  `STT_API_KEY`, and optionally `STT_BASE_URL` (Groq: `https://api.groq.com/openai/v1`) and
-  `STT_MODEL` (Groq: `whisper-large-v3-turbo`). Whisper understands isiZulu and Afrikaans well;
-  Sepedi and Tshivenda are left to auto-detect.
+- **On the laptop** use `http://localhost:3000`; the mic works there without HTTPS.
 - Real **WhatsApp voice notes** still need the WhatsApp channel connected first. Once Twilio is
   live, the same transcription endpoint can be pointed at downloaded voice notes.
 

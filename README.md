@@ -83,6 +83,7 @@ Copy `.env.example` to `.env.local`. Everything is optional:
 
 - **Supabase:** run `supabase/schema.sql` in the SQL editor, then set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. The demo shop seeds itself on first load.
 - **Grok:** set `AGENT=grok`, `XAI_API_KEY` and `XAI_MODEL`. See [docs/grok-integration.md](docs/grok-integration.md) first.
+- **Voice:** create a free key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and set `GEMINI_API_KEY`. This is what lets the recorder hear isiZulu, Sepedi, Tshivenda and Afrikaans; the browser's own engine silently falls back to English. See [voice input](docs/local-setup-windows.md#voice-input).
 - **WhatsApp:** point the Twilio WhatsApp sandbox at `https://<your-app>/api/whatsapp`, and set the `TWILIO_*` values and `OWNER_WHATSAPP`. Autopilot messages are then also sent to the real phone (sandbox rule: only within 24 hours of the owner's last message).
 - **Autopilot in real time:** with Inngest Cloud connected (`INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`), the 07:00 / 16:00 / 19:00 schedule runs by itself. Without it, call `GET /api/autopilot` from a scheduler with `Authorization: Bearer <CRON_SECRET>`.
 - **Tools over HTTP:** set `TOOLS_API_KEY` before deploying, so only your agent can call `/api/tools/*`.

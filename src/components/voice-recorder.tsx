@@ -32,6 +32,56 @@ function mmss(seconds: number): string {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+/**
+ * MediaRecorder gives us webm/opus, which speech services don't all accept.
+ * Decode it here and re-encode a small 16 kHz mono WAV, so the upload is
+ * predictable on every browser and every provider.
+ */
+async function toWav(blob: Blob): Promise<Blob> {
+  const w = window as any;
+  const AudioCtx = w.AudioContext ?? w.webkitAudioContext;
+  const Offline = w.OfflineAudioContext ?? w.webkitOfflineAudioContext;
+  if (!AudioCtx || !Offline) throw new Error("no audio context");
+  const ctx = new AudioCtx();
+  try {
+    const decoded: AudioBuffer = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const rate = 16000;
+    const frames = Math.max(1, Math.ceil(decoded.duration * rate));
+    const offline = new Offline(1, frames, rate);
+    const source = offline.createBufferSource();
+    source.buffer = decoded;
+    source.connect(offline.destination);
+    source.start();
+    const rendered: AudioBuffer = await offline.startRendering();
+    const pcm = rendered.getChannelData(0);
+    const buffer = new ArrayBuffer(44 + pcm.length * 2);
+    const view = new DataView(buffer);
+    const tag = (at: number, text: string) => {
+      for (let i = 0; i < text.length; i++) view.setUint8(at + i, text.charCodeAt(i));
+    };
+    tag(0, "RIFF");
+    view.setUint32(4, 36 + pcm.length * 2, true);
+    tag(8, "WAVE");
+    tag(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, rate, true);
+    view.setUint32(28, rate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    tag(36, "data");
+    view.setUint32(40, pcm.length * 2, true);
+    for (let i = 0, at = 44; i < pcm.length; i++, at += 2) {
+      const sample = Math.max(-1, Math.min(1, pcm[i]));
+      view.setInt16(at, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    }
+    return new Blob([buffer], { type: "audio/wav" });
+  } finally {
+    void ctx.close();
+  }
+}
+
 function getSpeechRecognition(): any | null {
   if (typeof window === "undefined") return null;
   const w = window as any;
@@ -52,15 +102,27 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
   const [seconds, setSeconds] = useState(0);
   const [transcript, setTranscript] = useState("");
   const [draft, setDraft] = useState("");
+  const [draftDirty, setDraftDirty] = useState(false);
+  const [english, setEnglish] = useState("");
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [speakOn, setSpeakOn] = useState(true);
-  const [caps, setCaps] = useState({ checked: false, secure: true, speech: false, recorder: false, tts: false, server: false, serverChecked: true });
+  const [caps, setCaps] = useState({
+    checked: false,
+    secure: true,
+    speech: false,
+    recorder: false,
+    tts: false,
+    server: false,
+    provider: null as string | null,
+    serverChecked: false,
+  });
 
   const phaseRef = useRef<Phase>("idle");
   const transcriptRef = useRef("");
   const finalRef = useRef("");
+  const englishRef = useRef("");
   const errorRef = useRef<string | null>(null);
   const recRef = useRef<any>(null);
   const timerRef = useRef<number | null>(null);
@@ -83,6 +145,20 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
     setTranscript(text);
   }
 
+  function rememberEnglish(text: string) {
+    englishRef.current = text;
+    setEnglish(text);
+  }
+
+  function resetReview() {
+    setDraft("");
+    setDraftDirty(false);
+    rememberEnglish("");
+    remember("");
+    finalRef.current = "";
+    problem(null);
+  }
+
   function clearTimer() {
     if (timerRef.current !== null) {
       window.clearInterval(timerRef.current);
@@ -94,21 +170,37 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
     clearTimer();
     startedRef.current = Date.now();
     setSeconds(0);
-    timerRef.current = window.setInterval(() => setSeconds(Math.floor((Date.now() - startedRef.current) / 1000)), 250);
+    timerRef.current = window.setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startedRef.current) / 1000);
+      setSeconds(elapsed);
+      if (elapsed >= 60) stopListening();
+    }, 250);
   }
 
   // Work out what this browser can do, and whether the server has a speech-to-text provider.
+  // The browser engine is checked, but never trusted for local languages: it silently
+  // transcribes them as English. A configured server engine is always preferred.
   useEffect(() => {
     const w = window as any;
     const speech = Boolean(w.SpeechRecognition ?? w.webkitSpeechRecognition);
     const recorder = typeof w.MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
-    setCaps({ checked: true, secure: Boolean(w.isSecureContext), speech, recorder, tts: "speechSynthesis" in w, server: false, serverChecked: speech || !recorder });
-    if (!speech && recorder) {
-      fetch("/api/voice/transcribe", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((j) => setCaps((c) => ({ ...c, server: Boolean(j?.configured), serverChecked: true })))
-        .catch(() => setCaps((c) => ({ ...c, serverChecked: true })));
+    setCaps((c) => ({ ...c, checked: true, secure: Boolean(w.isSecureContext), speech, recorder, tts: "speechSynthesis" in w }));
+
+    if (!recorder) {
+      setCaps((c) => ({ ...c, serverChecked: true }));
+      return;
     }
+    fetch("/api/voice/transcribe", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) =>
+        setCaps((c) => ({
+          ...c,
+          server: Boolean(j?.configured),
+          provider: (j?.provider as string | null | undefined) ?? null,
+          serverChecked: true,
+        })),
+      )
+      .catch(() => setCaps((c) => ({ ...c, serverChecked: true })));
   }, []);
 
   useEffect(() => () => {
@@ -156,6 +248,7 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
     const text = (finalRef.current || transcriptRef.current).trim();
     if (text) {
       setDraft(text);
+      setDraftDirty(false);
       problem(null);
       go("review");
     } else {
@@ -193,11 +286,16 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
       mr.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         recRef.current = null;
-        const blob = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+        const raw = new Blob(chunks, { type: mr.mimeType || "audio/webm" });
+        let blob = raw;
+        try {
+          blob = await toWav(raw);
+        } catch {
+          // If the browser can't decode its own recording, send it as-is and let the server try.
+        }
         await transcribe(blob);
       };
-      remember("");
-      finalRef.current = "";
+      resetReview();
       go("recording");
       startTimer();
       mr.start();
@@ -233,7 +331,9 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
       }
       remember(String(json.text));
       finalRef.current = String(json.text);
+      rememberEnglish(String(json.english ?? ""));
       setDraft(String(json.text));
+      setDraftDirty(false);
       go("review");
     } catch {
       problem("I couldn't send the recording. Check the connection, or type it below.");
@@ -249,9 +349,19 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
       problem("The mic only works on a secure page (HTTPS or localhost). You can still type below — on a phone, tap the microphone key on your keyboard.");
       return;
     }
+    // A configured server engine hears all five languages; the browser engine does not.
+    if (caps.server) {
+      void startFallbackRecorder();
+      return;
+    }
+
     const SR = getSpeechRecognition();
     if (!SR) {
-      void startFallbackRecorder();
+      if (caps.recorder) {
+        problem("This browser can't turn speech into words, and the server voice isn't switched on. Add a free GEMINI_API_KEY, or type below.");
+      } else {
+        problem("This browser can't record sound. Use Chrome or Edge, or type it below.");
+      }
       return;
     }
     try {
@@ -290,8 +400,10 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
       };
       rec.onend = () => finishListening();
       recRef.current = rec;
+      rememberEnglish("");
       remember("");
       finalRef.current = "";
+      setDraftDirty(false);
       go("starting");
       startTimer();
       rec.start();
@@ -306,7 +418,7 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
     else if (phaseRef.current !== "sending" && phaseRef.current !== "transcribing") startListening();
   }
 
-  async function send(text: string) {
+  async function send(text: string, opts?: { display?: string; english?: string }) {
     text = text.trim();
     if (!text || phaseRef.current === "sending") return;
     problem(null);
@@ -314,7 +426,8 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 
     const requestId = crypto.randomUUID();
-    setTurns((all) => [...all, { who: "you", text }]);
+    const shown = (opts?.display ?? text).trim() || text;
+    setTurns((all) => [...all, { who: "you", text: shown }]);
 
     const res = await fetch("/api/chat", {
       method: "POST",
@@ -346,6 +459,8 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
     if (!reply) {
       problem("I sent it, but the reply is taking a while. It will appear on the WhatsApp page.");
       setDraft("");
+      setDraftDirty(false);
+      rememberEnglish("");
       go("idle");
       onChanged?.();
       return;
@@ -357,6 +472,8 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
       .map((t: any) => String(t.name));
     setTurns((all) => [...all, { who: "bot", text: replyText, tools }]);
     setDraft("");
+    setDraftDirty(false);
+    rememberEnglish("");
     remember("");
     finalRef.current = "";
     go("idle");
@@ -410,6 +527,22 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
         ))}
       </div>
 
+      {caps.checked && (
+        <p className="voice-engine">
+          <span className={`voice-dot${caps.server ? " ok" : caps.speech ? "" : " bad"}`} />
+          {caps.server ? (
+            <>
+              Server voice{caps.provider === "gemini" ? " · Gemini" : caps.provider === "openai" ? " · Whisper" : ""}
+              {caps.provider === "openai" ? " · English and Afrikaans only" : " · all five languages"}
+            </>
+          ) : caps.speech ? (
+            <>Browser voice · English and Afrikaans only</>
+          ) : (
+            <>No voice engine yet</>
+          )}
+        </p>
+      )}
+
       <div className={`voice-stage ${phase}`}>
         <button
           type="button"
@@ -434,18 +567,29 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
           className="voice-review"
           onSubmit={(e) => {
             e.preventDefault();
-            void send(draft);
+            const spoken = draft.trim();
+            if (!spoken) return;
+            // The shop agent understands English best, so send the English meaning
+            // when the owner has not corrected the transcript, but show what was said.
+            const outgoing = !draftDirty && englishRef.current ? englishRef.current : spoken;
+            void send(outgoing, { display: spoken });
           }}
         >
           <label htmlFor="voice-heard">I heard</label>
           <textarea
             id="voice-heard"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setDraftDirty(true);
+            }}
             rows={2}
             maxLength={1000}
             autoFocus
           />
+          {english && english.toLowerCase() !== draft.trim().toLowerCase() && (
+            <p className="voice-meaning"><b>In English:</b> {english}</p>
+          )}
           <div className="voice-actions">
             <button type="submit" className="btn primary" disabled={!draft.trim()}>Send to HlelaPlan</button>
             <button type="button" className="btn" onClick={startListening}>Record again</button>
@@ -453,10 +597,7 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
               type="button"
               className="btn ghost"
               onClick={() => {
-                setDraft("");
-                remember("");
-                finalRef.current = "";
-                problem(null);
+                resetReview();
                 go("idle");
               }}
             >
@@ -474,9 +615,21 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
           On the phone you can tap the microphone key on your keyboard and talk into the box below.
         </p>
       )}
-      {caps.checked && caps.serverChecked && caps.secure && !caps.speech && (!caps.recorder || !caps.server) && (
+      {caps.checked && caps.serverChecked && !caps.server && (
         <p className="voice-notice">
-          This browser can't turn speech into words by itself.{caps.recorder && !caps.server ? " The server's speech service isn't switched on either." : ""} Chrome or Edge on localhost is the easiest way to use voice. You can always type below.
+          Local languages need the server voice. Add a free <b>GEMINI_API_KEY</b> to <code>.env.local</code>{" "}
+          (get one at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">aistudio.google.com/apikey</a>),
+          then restart the server. Until then this browser can only hear English and Afrikaans — and it may still guess wrong.
+        </p>
+      )}
+      {caps.checked && caps.server && caps.provider === "openai" && !["en-ZA", "af-ZA"].includes(lang.code) && (
+        <p className="voice-notice">
+          Whisper can't hear {lang.label}. Set <b>STT_PROVIDER=gemini</b> and add <b>GEMINI_API_KEY</b> for the local languages, or type below.
+        </p>
+      )}
+      {caps.checked && caps.secure && !caps.recorder && !caps.speech && (
+        <p className="voice-notice">
+          This browser can't record sound or turn speech into words. Chrome or Edge on localhost works best. You can always type below.
         </p>
       )}
 

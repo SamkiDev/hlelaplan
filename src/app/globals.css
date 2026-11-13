@@ -250,6 +250,12 @@ button{font:inherit;cursor:pointer}
 .voice-langs button:hover{border-color:var(--brand)}
 .voice-langs button.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
 .voice-langs button:disabled{opacity:.55}
+.voice-engine{display:flex;align-items:center;gap:6px;margin:-3px 0 0;font-size:11.5px;font-weight:650;color:var(--muted)}
+.voice-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
+.voice-dot.ok{background:var(--ok)}
+.voice-dot.bad{background:var(--bad)}
+.voice-meaning{margin:0;font-size:13px;line-height:1.45;color:var(--muted);background:var(--surface-2);border-radius:8px;padding:7px 10px}
+.voice-meaning b{color:var(--ink)}
 .voice-stage{display:flex;align-items:center;gap:16px;padding:2px 0}
 .voice-mic{position:relative;width:86px;height:86px;flex:none;border-radius:50%;border:0;background:var(--brand);color:var(--brand-ink);display:grid;place-items:center;box-shadow:0 8px 22px rgba(23,71,201,.28);transition:transform .12s ease,background .15s ease}
 .voice-mic svg{width:38px;height:38px}
