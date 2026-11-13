@@ -96,7 +96,7 @@ function getSpeechRecognition(): any | null {
  * localhost or HTTPS). Elsewhere the audio is posted to /api/voice/transcribe, which
  * uses a server speech-to-text provider when one is configured.
  */
-export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
+export function VoiceRecorder({ onChanged, compact = false }: { onChanged?: () => void; compact?: boolean }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [lang, setLang] = useState(LANGS[0]);
   const [seconds, setSeconds] = useState(0);
@@ -107,7 +107,7 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
-  const [speakOn, setSpeakOn] = useState(true);
+  const [speakOn, setSpeakOn] = useState(!compact);
   const [caps, setCaps] = useState({
     checked: false,
     secure: true,
@@ -127,7 +127,7 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
   const recRef = useRef<any>(null);
   const timerRef = useRef<number | null>(null);
   const startedRef = useRef(0);
-  const speakOnRef = useRef(true);
+  const speakOnRef = useRef(!compact);
 
   function go(next: Phase) {
     phaseRef.current = next;
@@ -420,7 +420,7 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
 
   async function send(text: string, opts?: { display?: string; english?: string }) {
     text = text.trim();
-    if (!text || phaseRef.current === "sending") return;
+    if (!text || phaseRef.current === "sending") return false;
     problem(null);
     go("sending");
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -437,9 +437,9 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
     const json = res?.ok ? await res.json().catch(() => null) : null;
     if (!json) {
       setTurns((all) => all.slice(0, -1));
-      problem("I couldn't reach the shop just now. Check the connection and try again.");
-      go("review");
-      return;
+      problem("The result could not be confirmed. Check Shop chat and your balances before trying again.");
+      go(opts?.display ? "review" : "idle");
+      return false;
     }
 
     let reply: any = json.reply ?? null;
@@ -457,13 +457,13 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
     }
 
     if (!reply) {
-      problem("I sent it, but the reply is taking a while. It will appear on the WhatsApp page.");
+      problem("The shop received your update, but the reply is taking a while. Check Shop chat before submitting it again.");
       setDraft("");
       setDraftDirty(false);
       rememberEnglish("");
       go("idle");
       onChanged?.();
-      return;
+      return true;
     }
 
     const replyText = String(reply.text ?? reply.reply ?? "");
@@ -479,6 +479,7 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
     go("idle");
     if (speakOnRef.current) speak(replyText);
     onChanged?.();
+    return true;
   }
 
   const busy = phase === "sending" || phase === "transcribing";
@@ -491,20 +492,20 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
         : phase === "transcribing"
           ? { title: "Writing it down…", hint: "Just a moment." }
           : phase === "sending"
-            ? { title: "Working on it…", hint: "I'm updating stock, credit and the books." }
+            ? { title: "Working on it…", hint: "Checking your update against the shop records." }
             : phase === "review"
               ? { title: "Did I hear you right?", hint: "Fix any words, then send it to me." }
               : { title: "Tap the mic and talk", hint: "Tell me what you sold, who took credit, or what came in." };
 
   return (
-    <section className={`voice${recording ? " live" : ""}`} aria-label="Talk to HlelaPlan">
+    <section className={`voice${compact ? " compact-recorder" : ""}${recording ? " live" : ""}`} aria-label={compact ? "Record an update" : "Talk to HlelaPlan"}>
       <header className="voice-top">
         <div className="voice-head">
-          <span className="voice-kicker">Voice</span>
-          <h2>Talk to HlelaPlan</h2>
-          <p>Speak in your language. I'll write it down, check it with you, then update the shop.</p>
+          {!compact && <span className="voice-kicker">Voice</span>}
+          <h2>{compact ? "Record an update" : "Talk to HlelaPlan"}</h2>
+          <p>{compact ? "Tell HlelaPlan what changed at the shop." : "Speak, review the words, then send your update."}</p>
         </div>
-        {caps.tts && (
+        {caps.tts && !compact && (
           <label className="voice-speak">
             <input type="checkbox" checked={speakOn} onChange={(e) => setSpeakOn(e.target.checked)} />
             Read replies out loud
@@ -512,6 +513,27 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
         )}
       </header>
 
+      <form
+        className="voice-type"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const text = typed.trim();
+          if (await send(text)) setTyped("");
+        }}
+      >
+        <input
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          placeholder={compact ? "e.g. sold 2 bread" : "Or type it here"}
+          aria-label="Message to HlelaPlan"
+          maxLength={1000}
+          disabled={busy}
+        />
+        <button type="submit" className="btn primary" disabled={!typed.trim() || busy}>{busy ? "Checking…" : "Record update"}</button>
+      </form>
+      {compact && <p className="record-hint">Complete updates are recorded immediately. Use a full message, including quantity.</p>}
+      <details className="voice-options" open={compact ? undefined : true}>
+        <summary>Use a voice note</summary>
       <div className="voice-langs" role="group" aria-label="Language">
         {LANGS.map((l) => (
           <button
@@ -588,10 +610,11 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
             autoFocus
           />
           {english && english.toLowerCase() !== draft.trim().toLowerCase() && (
-            <p className="voice-meaning"><b>In English:</b> {english}</p>
+            <p className="voice-meaning"><b>English interpretation:</b> {english}</p>
           )}
+          <p className="record-hint">{!draftDirty && english ? "The English interpretation above will be recorded. Edit the transcript to use your corrected text instead." : "Your reviewed text above will be recorded."} Complete updates change the shop records immediately.</p>
           <div className="voice-actions">
-            <button type="submit" className="btn primary" disabled={!draft.trim()}>Send to HlelaPlan</button>
+            <button type="submit" className="btn primary" disabled={!draft.trim()}>Record reviewed update</button>
             <button type="button" className="btn" onClick={startListening}>Record again</button>
             <button
               type="button"
@@ -607,7 +630,7 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
         </form>
       )}
 
-      {error && <p className="voice-notice bad" role="alert">{error}</p>}
+      {!compact && error && <p className="voice-notice bad" role="alert">{error}</p>}
 
       {caps.checked && !caps.secure && (
         <p className="voice-notice">
@@ -617,14 +640,12 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
       )}
       {caps.checked && caps.serverChecked && !caps.server && (
         <p className="voice-notice">
-          Local languages need the server voice. Add a free <b>GEMINI_API_KEY</b> to <code>.env.local</code>{" "}
-          (get one at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">aistudio.google.com/apikey</a>),
-          then restart the server. Until then this browser can only hear English and Afrikaans — and it may still guess wrong.
+          Server transcription is not configured. Browser voice supports English and Afrikaans here. Always review the transcript before recording an update.
         </p>
       )}
       {caps.checked && caps.server && caps.provider === "openai" && !["en-ZA", "af-ZA"].includes(lang.code) && (
         <p className="voice-notice">
-          Whisper can't hear {lang.label}. Set <b>STT_PROVIDER=gemini</b> and add <b>GEMINI_API_KEY</b> for the local languages, or type below.
+          The configured voice provider does not support {lang.label}. Choose English or Afrikaans, or type your update.
         </p>
       )}
       {caps.checked && caps.secure && !caps.recorder && !caps.speech && (
@@ -633,16 +654,18 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
         </p>
       )}
 
+      </details>
+      {compact && error && <p className="voice-notice bad" role="alert">{error}</p>}
       {turns.length > 0 && (
         <div className="voice-chat" aria-live="polite">
           {turns.map((turn, i) => (
             <div key={i} className={`voice-turn ${turn.who}`}>
               <span className="voice-who">{turn.who === "you" ? "You said" : "HlelaPlan"}</span>
-              <p><RichText text={turn.text} /></p>
+              <div className="voice-message"><RichText text={turn.text} /></div>
               {turn.who === "bot" && !!turn.tools?.length && (
-                <div className="voice-tools">
-                  {turn.tools.map((t) => <span key={t} className="tool">{t} ✓</span>)}
-                </div>
+                <details className="voice-tools"><summary>Agent steps</summary>
+                  {turn.tools.map((t) => <span key={t} className="tool">{t}</span>)}
+                </details>
               )}
               {turn.who === "bot" && caps.tts && (
                 <button type="button" className="btn ghost" onClick={() => speak(turn.text)} aria-label="Play this reply out loud">
@@ -654,25 +677,7 @@ export function VoiceRecorder({ onChanged }: { onChanged?: () => void }) {
         </div>
       )}
 
-      <form
-        className="voice-type"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const text = typed.trim();
-          setTyped("");
-          void send(text);
-        }}
-      >
-        <input
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          placeholder="Or type it here"
-          aria-label="Or type your message"
-          maxLength={1000}
-          disabled={busy}
-        />
-        <button type="submit" className="btn" disabled={!typed.trim() || busy}>Send</button>
-      </form>
+
     </section>
   );
 }

@@ -7,7 +7,7 @@ import type { Settings } from "@/lib/shop/types";
 const SWITCHES: { key: keyof Settings; label: string; help: string }[] = [
   { key: "morningBriefing", label: "Morning briefing", help: "At 07:00: low stock, what to buy and who owes money." },
   { key: "overdueReminders", label: "Draft reminders for overdue credit", help: "Writes a polite reminder when a debt passes the limit below." },
-  { key: "autoApproveReminders", label: "Approve reminders without asking", help: "Off by default. When off, every reminder waits for Thandi's OK." },
+  { key: "autoApproveReminders", label: "Approve reminders without asking", help: "Off by default. This controls approval only. Customer delivery is unavailable." },
   { key: "powerWarnings", label: "Power warnings", help: "Two hours before a cut: fridge, card machine and lights checklist." },
   { key: "closingCashup", label: "Closing cash-up", help: "At 19:00: asks for sales if missing, then sends the cash-up." },
 ];

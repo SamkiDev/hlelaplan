@@ -358,31 +358,50 @@ export function recordCreditPayment(snap: Snapshot, input: ToolInput<"record_cre
   return { ok: true, changes, data: { customer: customer.name, paid: rand(amountCents), balance: rand(balanceCents - amountCents) } };
 }
 
+/** Current deterministic draft text. Reading it never creates ids or changes records. */
+export function currentCreditReminderText(snap: Snapshot, customer: Customer): string {
+  const balanceCents = customerBalance(snap, customer.id);
+  const since = oldestUnpaid(snap, customer.id);
+  return `Hi ${customer.name}, it's ${snap.shop.ownerName} from ${snap.shop.name}. Just a friendly reminder that your book balance is ${rand(balanceCents)}${since ? ` (since ${shortDate(since)})` : ""}. You can pay at the shop any time. Thank you!`;
+}
+
 export function draftCreditReminder(snap: Snapshot, input: ToolInput<"draft_credit_reminder">): ActionResult {
   const customer = findCustomer(snap, input.customer);
   if (!customer) return { ok: false, error: `${input.customer} isn't in the credit book.` };
   const balanceCents = customerBalance(snap, customer.id);
   if (balanceCents <= 0) return { ok: false, error: `${customer.name} doesn't owe anything, so there's nothing to remind them about.` };
-  const since = oldestUnpaid(snap, customer.id);
-  const text = `Hi ${customer.name}, it's ${snap.shop.ownerName} from ${snap.shop.name}. Just a friendly reminder that your book balance is ${rand(balanceCents)}${since ? ` (since ${shortDate(since)})` : ""}. You can pay at the shop any time. Thank you!`;
+  const text = currentCreditReminderText(snap, customer);
   const changes = emptyChanges();
   const reminder = { id: uid(), customerId: customer.id, text, status: "draft" as const, createdAt: snap.now };
   changes.reminders.push(reminder);
   audit(snap, changes, "draft_credit_reminder", customer.name);
-  return { ok: true, changes, data: { customer: customer.name, text, status: "draft", needsOwnerApproval: true } };
+  return { ok: true, changes, data: { reminderId: reminder.id, customer: customer.name, text, status: "draft", needsOwnerApproval: true } };
 }
 
 export function approveCreditReminder(snap: Snapshot, input: ToolInput<"approve_credit_reminder">): ActionResult {
   const customer = findCustomer(snap, input.customer);
   if (!customer) return { ok: false, error: `${input.customer} isn't in the credit book.` };
-  const draft = snap.reminders
-    .filter((r) => r.customerId === customer.id && r.status === "draft")
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const reminders = snap.reminders.filter((r) => r.customerId === customer.id);
+  // Match the dashboard: on the frozen demo clock, later insertion wins a tie.
+  const latest = reminders.reduce<(typeof reminders)[number] | undefined>(
+    (best, r) => (!best || r.createdAt >= best.createdAt ? r : best), undefined,
+  );
+  const draft = input.reminderId
+    ? reminders.find((r) => r.id === input.reminderId && r.status === "draft")
+    : reminders.filter((r) => r.status === "draft").reduce<(typeof reminders)[number] | undefined>(
+        (best, r) => (!best || r.createdAt >= best.createdAt ? r : best), undefined,
+      );
+  if (input.reminderId && (!draft || latest?.id !== input.reminderId)) {
+    return { ok: false, error: "That reminder is no longer the current draft for this customer. Refresh the shop and review the saved draft again." };
+  }
   if (!draft) return { ok: false, error: `There's no reminder draft for ${customer.name}. Ask me to draft one first.` };
+  if (customerBalance(snap, customer.id) <= 0 || draft.text !== currentCreditReminderText(snap, customer)) {
+    return { ok: false, error: "The credit or shop details changed after this reminder was drafted. Create a fresh draft and review it before approving." };
+  }
   const changes = emptyChanges();
   changes.reminderStatus.push({ id: draft.id, status: "approved" });
   audit(snap, changes, "approve_credit_reminder", `reminder to ${customer.name} (owner approved)`);
-  return { ok: true, changes, data: { customer: customer.name, status: "approved", text: draft.text, delivery: "Sending on WhatsApp is not switched on yet." } };
+  return { ok: true, changes, data: { reminderId: draft.id, customer: customer.name, status: "approved", text: draft.text, delivery: "Sending on WhatsApp is not switched on yet." } };
 }
 
 export function createPowerAlert(snap: Snapshot): ActionResult {

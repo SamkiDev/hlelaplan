@@ -35,7 +35,10 @@ export const schemas = {
   }),
   get_credit_book: z.object({}),
   draft_credit_reminder: z.object({ customer }),
-  approve_credit_reminder: z.object({ customer }),
+  approve_credit_reminder: z.object({
+    customer,
+    reminderId: z.string().uuid().optional().describe("The id of the saved reminder the owner reviewed. Refresh and review again if it has changed."),
+  }),
   get_daily_summary: z.object({}),
   get_power_schedule: z.object({}),
   create_power_alert: z.object({}),
