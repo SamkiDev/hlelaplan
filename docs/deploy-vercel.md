@@ -68,10 +68,18 @@ Method: **POST**. Leave the status callback empty.
 
 ### Workflow engine (optional, Inngest Cloud)
 
-Create an app at <https://app.inngest.com>, then set `INNGEST_EVENT_KEY` and
-`INNGEST_SIGNING_KEY`, and sync the app at `https://<your-project>.vercel.app/api/inngest`.
-Without Inngest, the app runs the same steps directly and the daily Vercel Cron drives the
-autopilot.
+**Easiest: the Vercel Marketplace integration.** Open
+<https://vercel.com/marketplace/inngest>, add it to this project for **Production**, and finish the
+install. It provisions an Inngest account, sets `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`, and
+syncs `https://<your-project>.vercel.app/api/inngest` on the next deployment. Use the Inngest
+dashboard link from the integration to watch runs.
+
+**Manual:** create an app at <https://app.inngest.com>, then set `INNGEST_EVENT_KEY` and
+`INNGEST_SIGNING_KEY` and sync `https://<your-project>.vercel.app/api/inngest`.
+
+With the engine connected, the autopilot runs at 07:00, 16:00 and 19:00 Johannesburg time from
+Inngest itself, and every owner message is a durable workflow. Without Inngest, the app runs the
+same steps directly and the daily Vercel Cron drives the morning briefing.
 
 ## 3. Deploy
 
