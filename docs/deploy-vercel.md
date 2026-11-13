@@ -161,5 +161,6 @@ vercel --prod
 | Voice says “isn't switched on yet” | `GEMINI_API_KEY` missing, or the deployment wasn't rebuilt after adding it |
 | Voice says “free speech service is busy” | Gemini free-tier demand spike; the app already retries once |
 | Autopilot returns `503` | Set `CRON_SECRET` |
+| Inngest shows no functions after a deploy | Open the app in Inngest and choose **Resync**, or `POST https://api.inngest.com/v2/apps/hlelaplan/syncs` with `{"url":"https://<your-project>.vercel.app/api/inngest"}` and the signing key as a Bearer token |
 | Dashboard writes say “Not authorised” | A proxy is stripping `Origin`/`Sec-Fetch-Site`; set `TOOLS_API_KEY` and send it, or use the app directly |
 | WhatsApp returns 403 | `OWNER_WHATSAPP` doesn't match the sender, or the Twilio signature check failed |
