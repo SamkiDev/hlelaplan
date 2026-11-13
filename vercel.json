@@ -1,6 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["jnb1"],
   "crons": [
     {
       "path": "/api/autopilot",
