@@ -14,6 +14,7 @@ export function dashboardData(snap: Snapshot, budgetRand?: number) {
   const latestReminder = snap.reminders
     .filter((r) => owing.has(r.customerId))
     .reduce<(typeof snap.reminders)[number] | undefined>((best, r) => (!best || r.createdAt >= best.createdAt ? r : best), undefined);
+  const reminderCustomer = latestReminder && snap.customers.find((c) => c.id === latestReminder.customerId);
 
   return {
     shop: snap.shop,
@@ -36,9 +37,11 @@ export function dashboardData(snap: Snapshot, budgetRand?: number) {
     },
     reminder: latestReminder
       ? {
-          customer: snap.customers.find((c) => c.id === latestReminder.customerId)?.name ?? "?",
+          id: latestReminder.id,
+          customer: reminderCustomer?.name ?? "?",
           text: latestReminder.text,
           status: latestReminder.status,
+          stale: !reminderCustomer || latestReminder.text !== A.currentCreditReminderText(snap, reminderCustomer),
         }
       : null,
     restock: restock.ok ? restock.data : null,
