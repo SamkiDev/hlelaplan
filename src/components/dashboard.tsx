@@ -6,8 +6,11 @@ import type { ChatMessage } from "@/lib/shop/types";
 import { AuthorityPanel } from "./authority";
 import { CycleStrip } from "./cycle-strip";
 import { RichText } from "./rich-text";
-import { CreditActions, PaymentButton, ReceiveDeliveryButton, StockActions, ApproveReminderButton } from "./shop-actions";
+import { CreditActions, PaymentButton, ReceiveDeliveryButton, StockActions } from "./shop-actions";
 import { TodayBrief } from "./today-brief";
+import { ReminderReview } from "./reminder-review";
+import { BrandMark } from "./brand-mark";
+import { NavigationIcon, type NavigationIconName } from "./icons";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Data = any;
@@ -65,6 +68,9 @@ export function DashboardApp() {
   const [moving, setMoving] = useState<string | null>(null);
   const [lastRun, setLastRun] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
+  const refreshSequence = useRef(0);
 
   // Writes made on the dashboard get a short confirmation, even when the row they touched disappears.
   useEffect(() => {
@@ -74,13 +80,17 @@ export function DashboardApp() {
   }, [toast]);
 
   const refresh = useCallback(async () => {
+    const sequence = ++refreshSequence.current;
     try {
       const res = await fetch(`/api/state${budget > 0 ? `?budget=${budget}` : ""}`, { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
-      setData(await res.json());
+      const nextData = await res.json();
+      if (sequence !== refreshSequence.current) return;
+      setData(nextData);
+      setLastRefreshed(new Date());
       setError(null);
     } catch {
-      setError("Can't reach the shop data right now. Retrying…");
+      if (sequence === refreshSequence.current) setError("Shop records could not be refreshed. Any figures below are the last loaded records.");
     }
   }, [budget]);
 
@@ -102,7 +112,7 @@ export function DashboardApp() {
         : json.queued
           ? "Started an autopilot cycle in the workflow engine. HlelaPlan's messages appear here and on the phone as it runs."
           : n
-            ? `HlelaPlan checked the shop and sent ${n} message${n === 1 ? "" : "s"} on WhatsApp by itself.`
+            ? `HlelaPlan checked the shop and added ${n} message${n === 1 ? "" : "s"} to the shop chat.`
             : "HlelaPlan checked the shop. Nothing needs attention right now.",
     );
     setMoving(null);
@@ -111,8 +121,8 @@ export function DashboardApp() {
 
   async function reset() {
     setMoving("reset"); // locks the clock buttons so a jump can't land mid-reset
-    await fetch("/api/reset", { method: "POST" }).catch(() => null);
-    setLastRun("Demo reset. Clock set to 06:30. Move it to 07:00 to start the day.");
+    const result = await fetch("/api/reset", { method: "POST" }).catch(() => null);
+    setLastRun(result?.ok ? "Demo reset. Clock set to 06:30. Move it to 07:00 to start the day." : "Could not reset the demo. Check the connection and try again.");
     setMoving(null);
     refresh();
   }
@@ -122,26 +132,28 @@ export function DashboardApp() {
     : "Loading…";
 
   return (
-    <div className="wrap">
+    <div className={`platform wrap${reduceMotion ? " reduced-motion" : ""}`}>
       <header className="top">
         <div className="brand">
-          <div className="mark" aria-hidden="true">H</div>
+          <BrandMark />
           <div>
             <h1>Hlela<span>Plan</span></h1>
-            <p>Your business, in order.</p>
+            <p>Your shop, in order.</p>
           </div>
         </div>
         <div className="top-right">
-          <span className="pill"><span className="dot" />{label}</span>
-          <Link className="btn" href="/whatsapp" target="_blank">WhatsApp view ↗</Link>
+          <span className="platform-environment">{data?.agent === "grok" ? "Grok adapter selected · connection unverified" : "Local demo · mock agent"}</span>
+          <Link className="btn" href="/whatsapp">Open shop chat</Link>
           {data?.workflows?.dashboardUrl && (
             <a className="btn" href={data.workflows.dashboardUrl} target="_blank" rel="noreferrer">Workflow engine ↗</a>
           )}
-          <button className="btn" type="button" onClick={reset} disabled={moving !== null}>{moving === "reset" ? "Resetting…" : "Reset demo"}</button>
         </div>
       </header>
-      <div className="beads" aria-hidden="true" />
-      {error && <div className="banner" role="status" style={{ marginBottom: 16 }}>{error}</div>}
+      <div className={`refresh-state${error ? " stale" : ""}`}>
+        {error && <p role="status">{error}</p>}
+        {lastRefreshed && <span>Last refreshed {lastRefreshed.toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Johannesburg" })}</span>}
+        {error && <button className="btn" type="button" onClick={refresh}>Refresh records</button>}
+      </div>
       {toast && (
         <div className="toast" role="status">
           <span>{toast}</span>
@@ -150,7 +162,11 @@ export function DashboardApp() {
       )}
 
       {data && (
-        <div className="clockbar" style={{ marginBottom: 18 }}>
+        <details className="demo-controls">
+          <summary>Demo controls <span>{data.clock.time} · fictional shop</span></summary>
+          <p>{label}. Changes here affect this local rehearsal.</p>
+          <label className="motion-setting"><input type="checkbox" checked={reduceMotion} onChange={e => setReduceMotion(e.target.checked)} /> Reduce interface motion</label>
+          <div className="clockbar">
           <span className="lbl">Shop time</span>
           <span className="now">{data.clock.time}</span>
           <span className="st warn">{data.clock.demo ? "Demo clock" : "Live time"}</span>
@@ -162,22 +178,28 @@ export function DashboardApp() {
             </button>
           ))}
           <button type="button" className={`btn${!data.clock.demo ? " on" : ""}`} onClick={() => moveClock(null)} disabled={moving !== null}>Live</button>
-          <span className="note" role="status">{moving === "reset" ? "Resetting the demo shop…" : moving ? "HlelaPlan is checking the shop…" : lastRun ?? "Each jump lets HlelaPlan check the shop by itself and message Thandi if something needs attention."}</span>
-        </div>
+          <button className="btn" type="button" onClick={reset} disabled={moving !== null}>{moving === "reset" ? "Resetting…" : "Reset demo"}</button>
+          <span className="note" role="status">{moving === "reset" ? "Resetting the demo shop…" : moving ? "HlelaPlan is checking the shop…" : lastRun ?? "Run a scheduled check against the fictional shop. Messages appear in the local chat."}</span>
+          </div>
+        </details>
       )}
 
-      <Dashboard data={data} budget={budget} setBudget={setBudget} onChanged={refresh} notify={setToast} />
+      <Dashboard data={data} budget={budget} setBudget={setBudget} onChanged={refresh} notify={setToast} reduceMotion={reduceMotion} />
     </div>
   );
 }
 
-function Dashboard({ data, budget, setBudget, onChanged, notify }: { data: Data | null; budget: number; setBudget: (n: number) => void; onChanged: () => void; notify: (text: string) => void }) {
+function Dashboard({ data, budget, setBudget, onChanged, notify, reduceMotion }: { reduceMotion: boolean; data: Data | null; budget: number; setBudget: (n: number) => void; onChanged: () => void; notify: (text: string) => void }) {
   const products: any[] = data?.products ?? [];
   const book: any[] = data?.creditBook.rows ?? [];
   const changedStock = useChanged(products.map((p) => ({ key: p.id, value: String(p.stock) })));
   const changedBook = useChanged(book.map((r) => ({ key: r.name, value: r.balance })));
   const changedEvents = useChanged((data?.autopilot ?? []).map((e: any) => ({ key: e.id, value: e.id })));
   const [view, setView] = useState(DASH_SECTIONS[0]);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [budgetInput, setBudgetInput] = useState(String(budget));
+  const [budgetError, setBudgetError] = useState("");
+  const contentRef = useRef<HTMLElement>(null);
 
   // Keep the URL hash in step with the page, so a refresh or a shared link opens the same view.
   useEffect(() => {
@@ -196,12 +218,14 @@ function Dashboard({ data, budget, setBudget, onChanged, notify }: { data: Data 
 
   function openView(id: string) {
     setView(id);
+    setMobileNavOpen(false);
+    requestAnimationFrame(() => contentRef.current?.focus({ preventScroll: true }));
     if (window.location.hash.slice(1) !== id) window.history.pushState(null, "", `#${id}`);
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = reduceMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
   }
 
-  if (!data) return <section className="dash"><div className="empty">Loading the shop…</div></section>;
+  if (!data) return <section className="dash" aria-busy="true"><div className="empty" role="status">Loading your shop records…</div></section>;
 
   const restock = data.restock;
   const power = data.power;
@@ -209,38 +233,42 @@ function Dashboard({ data, budget, setBudget, onChanged, notify }: { data: Data 
   const totalStock = products.reduce((a, p) => a + p.stock, 0);
   const recent: ChatMessage[] = data.latestMessages ?? [];
   const latest = recent.slice(-6);
-  const menu: { id: string; label: string; meta?: string; attn?: boolean }[] = [
-    { id: "dash-today", label: "Today" },
-    { id: "dash-loop", label: "Agent loop" },
-    { id: "dash-autopilot", label: "Autopilot", meta: String(data.autopilot.length) },
-    { id: "dash-authority", label: "Authority", meta: data.waitingForOk ? `${data.waitingForOk} to OK` : undefined, attn: (data.waitingForOk ?? 0) > 0 },
-    { id: "dash-whatsapp", label: "WhatsApp", meta: String(recent.length) },
-    { id: "dash-stock", label: "Stock", meta: low.length ? `${low.length} low` : String(products.length), attn: low.length > 0 },
-    { id: "dash-credit", label: "Credit book", meta: data.creditBook.overdueCount ? `${data.creditBook.overdueCount} overdue` : String(book.length), attn: data.creditBook.overdueCount > 0 },
-    { id: "dash-wholesaler", label: "Wholesaler" },
-    { id: "dash-power", label: "Power & activity" },
+  const menu: { id: string; label: string; meta?: string; attn?: boolean; group?: string; icon: NavigationIconName }[] = [
+    { id: "dash-today", icon: "today", label: "Today", group: "Your shop" },
+    { id: "dash-stock", icon: "stock", label: "Stock & sales", meta: low.length ? `${low.length} low` : undefined, attn: low.length > 0 },
+    { id: "dash-credit", icon: "credit", label: "Credit book", meta: data.waitingForOk ? `${data.waitingForOk} to review` : undefined, attn: data.waitingForOk > 0 },
+    { id: "dash-wholesaler", icon: "list", label: "Wholesaler list" },
+    { id: "dash-whatsapp", icon: "chat", label: "Shop chat" },
+    { id: "dash-autopilot", icon: "activity", label: "Activity", group: "Assistant" },
+    { id: "dash-authority", icon: "permissions", label: "Permissions" },
+    { id: "dash-power", icon: "power", label: "Power & records" },
+    { id: "dash-loop", icon: "steps", label: "Agent steps" },
   ];
 
   return (
     <div className="dash-shell">
-      <nav className="dash-nav" aria-label="Dashboard pages">
-        <p className="dash-nav-title">Menu</p>
-        <ul>
+      <nav className={`dash-nav${mobileNavOpen ? " mobile-open" : ""}`} aria-label="Dashboard pages">
+        <button className="mobile-section-toggle" type="button" aria-expanded={mobileNavOpen} aria-controls="dashboard-menu" onClick={() => setMobileNavOpen(!mobileNavOpen)}><span><NavigationIcon name="menu" />{menu.find(item => item.id === view)?.label}</span><span>{mobileNavOpen ? "Close menu" : "All sections"}</span></button>
+        <div className="shop-identity"><strong>{data.shop.name}</strong><span>{data.shop.location}</span></div>
+        <ul id="dashboard-menu">
           {menu.map((item) => (
             <li key={item.id}>
+              {item.group && <p className="nav-group">{item.group}</p>}
               <button type="button" className={view === item.id ? "on" : ""} aria-current={view === item.id ? "page" : undefined} onClick={() => openView(item.id)}>
-                <span>{item.label}</span>
+                <span className="nav-label"><NavigationIcon name={item.icon} />{item.label}</span>
                 {item.meta && <em className={item.attn ? "attn" : ""}>{item.meta}</em>}
               </button>
             </li>
           ))}
         </ul>
+        <p className="nav-foot">Fictional data<br />Customer delivery unavailable</p>
       </nav>
 
-      <section className="dash" aria-label="Shop dashboard">
-        {view === "dash-today" && <TodayBrief data={data} onOpen={openView} onChanged={onChanged} />}
+      <section className="dash" aria-label="Shop dashboard" ref={contentRef} tabIndex={-1}>
+        {view !== "dash-today" && <header className="workspace-heading"><div><h2>{menu.find(item => item.id === view)?.label}</h2><p>{data.shop.name} · {data.today}</p></div><span className="workspace-mode">Fictional shop</span></header>}
+        {view === "dash-today" && <TodayBrief data={data} onOpen={openView} onChanged={onChanged} notify={notify} />}
 
-        {view === "dash-loop" && <CycleStrip messages={recent} events={data.autopilot} />}
+        {view === "dash-loop" && <CycleStrip messages={recent} events={data.autopilot} reduceMotion={reduceMotion} />}
 
         {view === "dash-autopilot" && (
           <div className="panel">
@@ -253,7 +281,7 @@ function Dashboard({ data, budget, setBudget, onChanged, notify }: { data: Data 
                   <p className="why">{e.reasoning}</p>
                   <div className="acts">{e.actions.map((a: string, i: number) => <span key={i} className="tool">{a} ✓</span>)}</div>
                 </div>
-              )) : <div className="empty">Nothing yet. Jump the clock to 07:00 and HlelaPlan will check the shop and message Thandi by itself.</div>}
+              )) : <div className="empty">Nothing yet. Open Demo controls and run the 07:00 check to see the first recorded activity.</div>}
             </div>
           </div>
         )}
@@ -270,7 +298,7 @@ function Dashboard({ data, budget, setBudget, onChanged, notify }: { data: Data 
 
         {view === "dash-whatsapp" && (
           <div className="panel">
-            <h3>Latest on WhatsApp <small><Link href="/whatsapp" target="_blank">open ↗</Link></small></h3>
+            <h3>Recent shop messages <small><Link href="/whatsapp">Open full chat</Link></small></h3>
             <div className="mini">
               {latest.length ? latest.map((m) => (
                 <div key={m.id} className={`m ${m.from}`}>
@@ -288,15 +316,15 @@ function Dashboard({ data, budget, setBudget, onChanged, notify }: { data: Data 
             <div className="panel">
               <h3>Stock <small>{totalStock} items on the shelf</small></h3>
               <div className="tbl-wrap">
-                <table>
+                <table className="stock-table">
                   <thead><tr><th>Product</th><th className="num">Left</th><th className="num">Min</th><th className="num">Sell / cost</th><th></th></tr></thead>
                   <tbody>
                     {products.map((p) => (
                       <tr key={p.id} className={changedStock.has(p.id) ? "flash" : ""}>
                         <td>{p.name}<div className="bar"><i className={p.low ? "low" : ""} style={{ width: `${Math.min(100, Math.round((p.stock / Math.max(1, p.minStock * 3)) * 100))}%` }} /></div></td>
-                        <td className="num"><b>{p.stock}</b></td>
-                        <td className="num">{p.minStock}</td>
-                        <td className="num">{p.sell} / {p.cost}</td>
+                        <td className="num" data-label="Left"><b>{p.stock}</b></td>
+                        <td className="num" data-label="Minimum">{p.minStock}</td>
+                        <td className="num" data-label="Sell / cost">{p.sell} / {p.cost}</td>
                         <td className="num"><span className={`st ${p.low ? "bad" : "ok"}`}>{p.low ? "Low" : "OK"}</span></td>
                       </tr>
                     ))}
@@ -308,10 +336,10 @@ function Dashboard({ data, budget, setBudget, onChanged, notify }: { data: Data 
         )}
 
         {view === "dash-credit" && (
-          <>
-            <CreditActions data={data} onChanged={onChanged} reminderCustomer={data.reminder?.customer} />
+          <div className="credit-workspace">
             <div className="panel">
-              <h3>Credit book <small>who owes what</small></h3>
+              <h3>Credit book <small>customer balances</small></h3>
+              <p className="record-explainer">Credit sales add to these balances. Repayments add to cash received, without counting as another sale. Amounts owed to suppliers are not tracked here.</p>
               <div className="ledger-wrap">
                 <div className="ledger">
                   <div className="lh"><span>Name</span><span>Since</span><span style={{ textAlign: "right" }}>Owes</span><span></span><span>Paid</span></div>
@@ -327,29 +355,34 @@ function Dashboard({ data, budget, setBudget, onChanged, notify }: { data: Data 
                   <div className="total"><span>Total owed</span><b>{data.creditBook.total}</b></div>
                 </div>
               </div>
-              {data.reminder && (
-                <div className="reminder">
-                  <div className="rh">
-                    <span>Reminder to {data.reminder.customer}</span>
-                    <span className={`st ${data.reminder.status === "approved" ? "ok" : "warn"}`}>{data.reminder.status === "approved" ? `Approved by ${data.shop.ownerName}` : "Waiting for your OK"}</span>
-                  </div>
-                  {data.reminder.text}
-                  {data.reminder.status !== "approved" && (
-                    <ApproveReminderButton customer={data.reminder.customer} onChanged={onChanged} notify={notify} />
-                  )}
-                </div>
-              )}
+
             </div>
-          </>
+            <ReminderReview data={data} onChanged={onChanged} notify={notify} />
+            <CreditActions data={data} onChanged={onChanged} reminderCustomer={data.reminder?.customer} />
+          </div>
         )}
 
         {view === "dash-wholesaler" && (
           <div className="panel">
             <h3>Wholesaler list <small>suggested for the next 2 days</small></h3>
-            <label className="budget" htmlFor="budget">
-              Budget R
-              <input id="budget" type="number" min={0} step={50} value={budget || ""} placeholder="none" onChange={(e) => setBudget(Number(e.target.value))} />
-            </label>
+            <form className="budget-form" onSubmit={event => {
+              event.preventDefault();
+              const value = budgetInput.trim();
+              if (value && (!Number.isFinite(Number(value)) || Number(value) <= 0)) {
+                setBudgetError("Enter an amount above R0, or leave blank for no spending limit.");
+                return;
+              }
+              setBudgetError("");
+              setBudget(value ? Number(value) : 0);
+            }} noValidate>
+              <label className="budget" htmlFor="budget">Spending limit (R)
+                <input id="budget" type="number" min="0.01" step="0.01" value={budgetInput} placeholder="No spending limit" aria-describedby="budget-help budget-error" aria-invalid={!!budgetError} onChange={e => setBudgetInput(e.target.value)} />
+              </label>
+              <button className="btn" type="submit">Update list</button>
+              <p id="budget-help">{budget ? `List uses a R${budget} limit.` : "No spending limit applied."} These are suggested purchases; nothing has been ordered.</p>
+              {budgetError && <p id="budget-error" className="field-error" role="alert">{budgetError}</p>}
+            </form>
+            {restock.items.some((item: any) => item.cutToFitBudget) && <p className="record-explainer">* Quantity reduced to fit your spending limit. Some stock needs may remain.</p>}
             {restock.items.filter((i: any) => i.qty > 0).length ? (
               <>
                 <div className="tbl-wrap">
@@ -373,7 +406,7 @@ function Dashboard({ data, budget, setBudget, onChanged, notify }: { data: Data 
                 />
               </>
             ) : (
-              <div className="empty">Stock looks fine for the next two days.</div>
+              <div className="empty">{restock.items.some((item: any) => item.cutToFitBudget) ? "The spending limit is too low for the suggested items. Increase it to see what you can buy." : "No restock is suggested for the next two days, based on current records."}</div>
             )}
           </div>
         )}
@@ -386,7 +419,7 @@ function Dashboard({ data, budget, setBudget, onChanged, notify }: { data: Data 
                 <div className="when">{power.start}–{power.end}</div>
                 <div style={{ color: "var(--muted)", fontSize: "13.5px" }}>Today · {String(power.kind).toLowerCase()} · {String(power.area).toLowerCase()}</div>
               </div>
-              <span className={`st ${power.alertSentToday ? "ok" : "warn"}`}>{power.alertSentToday ? "Alert sent" : "Autopilot warns 2 hours before"}</span>
+              <span className={`st ${power.alertSentToday ? "ok" : "warn"}`}>{power.alertSentToday ? "Checklist recorded in shop chat" : "Check planned 2 hours before"}</span>
             </div>
             <h3 style={{ marginTop: 6 }}>Activity <small>every change is logged</small></h3>
             <div className="auditlog">

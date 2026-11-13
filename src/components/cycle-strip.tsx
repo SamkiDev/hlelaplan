@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@/lib/shop/types";
 
 /**
- * "How HlelaPlan thinks": shows the agent loop (Notice → Decide → Act → Check → Tell)
- * for the latest thing it did, lighting up one step at a time when something new happens.
+ * Recorded activity from message traces and the autopilot log.
+ * Tool outcomes and the agent's reported reply are shown separately.
  */
 
 interface AutopilotEvent {
@@ -23,7 +23,7 @@ interface Cycle {
   time: string;
   notice: string;
   decide: string;
-  act: string[];
+  act: { name: string; ok: boolean }[];
   check: { ok: boolean; text: string };
   tell: string;
   waiting: boolean;
@@ -31,8 +31,8 @@ interface Cycle {
 
 const TRIGGER_NOTICE: Record<string, string> = {
   morning_briefing: "The clock hit opening time",
-  overdue_credit: "A customer's debt passed 7 days",
-  power_warning: "A power cut is 2 hours away",
+  overdue_credit: "A debt met the configured overdue threshold",
+  power_warning: "A simulated power interruption is approaching",
   closing_cashup: "Closing time, and today's sales are in",
   closing_nudge: "Closing time, but no sales reported yet",
 };
@@ -67,14 +67,24 @@ export function buildCycles(messages: ChatMessage[], events: AutopilotEvent[]): 
   return messages
     .map((m, i): Cycle | null => {
       if (m.from !== "agent") return null;
-      const tools = m.trace.filter((t) => !t.human).map((t) => t.name);
-      const failed = m.trace.find((t) => !t.ok && !t.human);
-      const writes = tools.filter((t) => WRITES.has(t)).length;
+      const outcomes = m.trace.filter((t) => !t.human);
+      const tools = outcomes.map((t) => t.name);
+      const failed = outcomes.filter((t) => !t.ok).length;
+      const writes = outcomes.filter((t) => t.ok && WRITES.has(t.name)).length;
+      const reads = outcomes.filter((t) => t.ok && !WRITES.has(t.name)).length;
+      const writeReport = `${writes} write tool${writes === 1 ? "" : "s"} reported success`;
       const check = failed
-        ? { ok: false, text: clip(firstLine(m.text.replace(/^\*\*I didn't change anything\.\*\*\s*/, "")) || "Refused, nothing changed", 70) }
-        : tools.length
-          ? { ok: true, text: writes ? `Database confirmed ${writes} change${writes === 1 ? "" : "s"}` : "Read live shop data, nothing changed" }
-          : { ok: true, text: "Nothing to change" };
+        ? {
+            ok: false,
+            text: writes
+              ? `Partial success: ${writeReport}; ${failed} tool${failed === 1 ? "" : "s"} failed.`
+              : `Tool failure. No successful write is recorded in this trace${reads ? `; ${reads} read tool${reads === 1 ? "" : "s"} reported success` : ""}.`,
+          }
+        : { ok: true, text: writes
+            ? `${writeReport}.`
+            : reads
+              ? `${reads} read tool${reads === 1 ? "" : "s"} reported success. No write tool reported success.`
+              : "No tool outcomes were recorded." };
       const waiting = /Yebo, send it/.test(m.text);
 
       if (m.proactive) {
@@ -84,8 +94,8 @@ export function buildCycles(messages: ChatMessage[], events: AutopilotEvent[]): 
           kind: "autopilot",
           time: hhmm(m.createdAt),
           notice: ev ? `${TRIGGER_NOTICE[ev.trigger] ?? "Autopilot check"} (${ev.time})` : "Autopilot check",
-          decide: ev?.reasoning ?? "Something needs Thandi's attention",
-          act: tools,
+          decide: ev?.reasoning ?? "No event reason was recorded",
+          act: outcomes,
           check,
           tell: clip(firstLine(m.text), 90),
           waiting,
@@ -98,8 +108,8 @@ export function buildCycles(messages: ChatMessage[], events: AutopilotEvent[]): 
         kind: "reply",
         time: hhmm(m.createdAt),
         notice: asked ? `Thandi wrote: "${clip(asked.text, 60)}"` : "A message from Thandi",
-        decide: main ? `She wants to ${TOOL_INTENT[main] ?? main}` : "Not enough detail, so ask her a question",
-        act: tools,
+        decide: main ? `Tool purpose: ${TOOL_INTENT[main] ?? main}` : "No tool choice was recorded",
+        act: outcomes,
         check,
         tell: clip(firstLine(m.text), 90),
         waiting,
@@ -108,10 +118,10 @@ export function buildCycles(messages: ChatMessage[], events: AutopilotEvent[]): 
     .filter((c): c is Cycle => c !== null);
 }
 
-const STEPS = ["Notice", "Decide", "Act", "Check", "Tell"] as const;
+const STEPS = ["Request", "Tool choice", "Actions", "Shop records", "Reported reply"] as const;
 const STEP_MS = 650;
 
-export function CycleStrip({ messages, events }: { messages: ChatMessage[]; events: AutopilotEvent[] }) {
+export function CycleStrip({ messages, events, reduceMotion = false }: { messages: ChatMessage[]; events: AutopilotEvent[]; reduceMotion?: boolean }) {
   const cycles = buildCycles(messages, events);
   const latest = cycles[cycles.length - 1];
   const [shownId, setShownId] = useState<string | null>(null);
@@ -119,6 +129,22 @@ export function CycleStrip({ messages, events }: { messages: ChatMessage[]; even
   const queue = useRef<string[]>([]);
   const seen = useRef<Set<string> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestId = useRef<string | null>(latest?.id ?? null);
+  const manualReduced = useRef(reduceMotion);
+  latestId.current = latest?.id ?? null;
+  manualReduced.current = reduceMotion;
+
+  function revealLatest() {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    queue.current = [];
+    setShownId(latestId.current);
+    setStep(STEPS.length);
+  }
+
+  function reduced() {
+    return manualReduced.current || (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
 
   // Queue every new cycle so several autopilot messages at once each get their turn.
   useEffect(() => {
@@ -138,18 +164,39 @@ export function CycleStrip({ messages, events }: { messages: ChatMessage[]; even
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
+  // Changing the manual preference cancels any queued reveal and shows current facts.
+  useEffect(() => {
+    revealLatest();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduceMotion]);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => { if (media.matches) revealLatest(); };
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function playNext() {
+    if (reduced()) {
+      revealLatest();
+      return;
+    }
     const id = queue.current.shift();
     if (!id) {
       timer.current = null;
       return;
     }
-    // Steps advance for everyone (it shows the order the agent works in); with reduced
-    // motion the CSS simply drops the fade between states.
     setShownId(id);
     setStep(0);
     let s = 0;
     const tick = () => {
+      if (reduced()) {
+        revealLatest();
+        return;
+      }
       s += 1;
       setStep(s);
       timer.current = setTimeout(s < STEPS.length ? tick : playNext, s < STEPS.length ? STEP_MS : 1800);
@@ -162,26 +209,26 @@ export function CycleStrip({ messages, events }: { messages: ChatMessage[]; even
   return (
     <div className="panel wide cycle-panel">
       <h3>
-        How HlelaPlan thinks <small>{c ? `${c.kind === "autopilot" ? "Autopilot" : "Reply to Thandi"} · ${c.time}` : "live"}</small>
+        Recorded agent steps <small>{c ? `${c.kind === "autopilot" ? "Autopilot" : "Reply to Thandi"} · ${c.time}` : "recorded activity"}</small>
       </h3>
       {!c ? (
-        <div className="empty">Each time HlelaPlan acts, you&apos;ll see its loop here: what it noticed, what it decided, which tools it used, what the database said, and what it told Thandi.</div>
+        <div className="empty">Recorded activity will appear here: the request, tools called, reported tool outcomes and the reply to Thandi.</div>
       ) : (
         <>
           <ol className="cycle">
             {STEPS.map((name, i) => {
               const state = i < step ? "done" : i === step ? "now" : "todo";
               const body =
-                name === "Notice" ? c.notice :
-                name === "Decide" ? c.decide :
-                name === "Check" ? c.check.text :
-                name === "Tell" ? c.tell : "";
+                name === "Request" ? c.notice :
+                name === "Tool choice" ? c.decide :
+                name === "Shop records" ? c.check.text :
+                name === "Reported reply" ? c.tell : "";
               return (
-                <li key={name} className={`step ${state}${name === "Check" && !c.check.ok && state === "done" ? " refused" : ""}`}>
+                <li key={name} className={`step ${state}${name === "Shop records" && !c.check.ok && state === "done" ? " refused" : ""}`}>
                   <span className="n">{i + 1}</span>
                   <b>{name}</b>
-                  {name === "Act" ? (
-                    <span className="tools">{c.act.length ? c.act.map((t, k) => <span key={k} className="tool">{t}</span>) : <span className="muted">No tools needed</span>}</span>
+                  {name === "Actions" ? (
+                    <span className="tools">{c.act.length ? c.act.map((t, k) => <span key={k} className="tool">{t.name} · {t.ok ? "OK" : "Failed"}</span>) : <span className="muted">No tool calls recorded</span>}</span>
                   ) : (
                     <span className="txt">{body}</span>
                   )}
@@ -190,7 +237,13 @@ export function CycleStrip({ messages, events }: { messages: ChatMessage[]; even
             })}
           </ol>
           <p className="cycle-foot">
-            {step < STEPS.length ? "Working…" : c.waiting ? "Waiting for Thandi's OK before anything is sent." : "Done. Back to watching the shop."}
+            {step < STEPS.length
+              ? "Showing recorded steps…"
+              : c.waiting
+                ? "Waiting for approval. Customer delivery is unavailable."
+                : !c.check.ok
+                  ? "Review the recorded outcomes and the reported reply."
+                  : "Recorded outcomes shown."}
           </p>
         </>
       )}

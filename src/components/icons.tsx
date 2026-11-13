@@ -1,4 +1,21 @@
-/* Simple line icons for the WhatsApp-style chat. Decorative only. */
+/* Original inline icons. Navigation icons share a 24px grid and 1.8px stroke. */
+
+export type NavigationIconName = "today" | "stock" | "credit" | "list" | "chat" | "activity" | "permissions" | "power" | "steps" | "menu";
+export function NavigationIcon({ name }: { name: NavigationIconName }) {
+  const paths: Record<NavigationIconName, React.ReactNode> = {
+    today: <><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M8 3v4m8-4v4M4 11h16m-12 5h3" /></>,
+    stock: <><path d="m3 7 9-4 9 4v11l-9 4-9-4V7Zm0 0 9 4 9-4M12 11v11M7.5 5l9 4" /></>,
+    credit: <><path d="M5 3h12a2 2 0 0 1 2 2v16H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 0v18m4-13h4m-4 4h4" /></>,
+    list: <><path d="M9 6h11M9 12h11M9 18h11m-16-12h.01M4 12h.01M4 18h.01" /></>,
+    chat: <path d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H9l-6 4V5a2 2 0 0 1 2-2Z" />,
+    activity: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l4 2" /></>,
+    permissions: <><path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Z" /><path d="m8 12 3 3 5-6" /></>,
+    power: <path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z" />,
+    steps: <><rect x="3" y="3" width="6" height="6" rx="1" /><rect x="15" y="15" width="6" height="6" rx="1" /><path d="M9 6h7a2 2 0 0 1 2 2v7M15 12l3 3 3-3" /></>,
+    menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  };
+  return <svg className="nav-icon" aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
+}
 
 export const IconBack = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5" /><path d="M11 5l-7 7 7 7" /></svg>
