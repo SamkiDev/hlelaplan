@@ -111,7 +111,7 @@ The one thing that decides the most is how the organisers want Grok Bot Agents c
 
 - [ ] Ask the organisers the five questions below
 - [ ] Deploy to Vercel with the Supabase keys, `TOOLS_API_KEY` and `ALLOW_DEMO_RESET=true`
-- [ ] Create an Inngest Cloud app and add its two keys to Vercel
+- [x] Install Inngest from the Vercel Marketplace and add its two keys to Vercel
 - [ ] Set up the Twilio WhatsApp sandbox and point it at `/api/whatsapp`
 - [ ] Join the sandbox from the demo phone on the morning of the event
 - [ ] Connect Grok and run the full demo script with it
@@ -150,7 +150,7 @@ Open `/dashboard` and `/whatsapp`. The engine's dashboard is at `http://localhos
 5. **Jump to 16:00.** A power warning with a checklist arrives on its own (simulated schedule).
 6. **Jump to 19:00.** No sales reported yet, so it reminds Thandi.
 7. **"Today: bread 6, milk 6, cooldrink 10"**. The cash-up and tomorrow's list follow automatically: R414 sales, R106 gross profit.
-8. Show the **How HlelaPlan thinks** strip and the **Autopilot** panel, then the **workflow engine's** run log.
+8. Show the **How HlelaPlan thinks** strip and the **Activity** panel, then open **Workflows** to show the engine's two functions and their live run log.
 9. **Authority moment:** turn on "Approve reminders without asking", reset, jump to 07:00, and the reminder is approved without asking.
 
 **If something breaks:** the web WhatsApp view needs no WhatsApp, and without the engine the app runs the same steps directly.
