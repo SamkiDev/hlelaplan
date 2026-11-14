@@ -11,6 +11,7 @@ import { TodayBrief } from "./today-brief";
 import { ReminderReview } from "./reminder-review";
 import { BrandMark } from "./brand-mark";
 import { NavigationIcon, type NavigationIconName } from "./icons";
+import { WorkflowsPage } from "./workflows-page";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Data = any;
@@ -35,6 +36,7 @@ const DASH_SECTIONS = [
   "dash-today",
   "dash-loop",
   "dash-autopilot",
+  "dash-workflows",
   "dash-authority",
   "dash-whatsapp",
   "dash-stock",
@@ -240,6 +242,7 @@ function Dashboard({ data, budget, setBudget, onChanged, notify, reduceMotion }:
     { id: "dash-wholesaler", icon: "list", label: "Wholesaler list" },
     { id: "dash-whatsapp", icon: "chat", label: "Shop chat" },
     { id: "dash-autopilot", icon: "activity", label: "Activity", group: "Assistant" },
+    { id: "dash-workflows", icon: "steps", label: "Workflows", meta: data.workflows?.enabled ? "on" : "off", attn: !data.workflows?.enabled },
     { id: "dash-authority", icon: "permissions", label: "Permissions" },
     { id: "dash-power", icon: "power", label: "Power & records" },
     { id: "dash-loop", icon: "steps", label: "Agent steps" },
@@ -285,6 +288,8 @@ function Dashboard({ data, budget, setBudget, onChanged, notify, reduceMotion }:
             </div>
           </div>
         )}
+
+        {view === "dash-workflows" && <WorkflowsPage />}
 
         {view === "dash-authority" && (
           <AuthorityPanel
