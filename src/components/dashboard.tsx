@@ -146,9 +146,7 @@ export function DashboardApp() {
         <div className="top-right">
           <span className="platform-environment">{data?.agent === "grok" ? "Grok adapter selected · connection unverified" : "Local demo · mock agent"}</span>
           <Link className="btn" href="/whatsapp">Open shop chat</Link>
-          {data?.workflows?.dashboardUrl && (
-            <a className="btn" href={data.workflows.dashboardUrl} target="_blank" rel="noreferrer">Workflow engine ↗</a>
-          )}
+          <a className="btn" href="#dash-workflows">Workflows</a>
         </div>
       </header>
       <div className={`refresh-state${error ? " stale" : ""}`}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 
 interface Run {
   id: string;
@@ -10,6 +10,16 @@ interface Run {
   endedAt?: string;
   durationMs?: string;
   trigger?: { cronSchedule?: string; eventName?: string };
+}
+
+interface Step {
+  id: string;
+  name: string;
+  status: string;
+  stepType?: string;
+  startedAt?: string;
+  endedAt?: string;
+  durationMs?: string;
 }
 
 interface WorkflowFunction {
@@ -28,6 +38,11 @@ interface WorkflowData {
   app?: { id: string; syncStatus: string; syncedAt: string | null; url: string | null; functionCount: number };
   functions: WorkflowFunction[];
   fetchedAt: string;
+}
+
+interface RunDetail {
+  run: Run & { output?: unknown };
+  steps: Step[];
 }
 
 const TZ = "Africa/Johannesburg";
@@ -61,13 +76,24 @@ function triggerName(run: Run) {
   return run.trigger?.eventName ?? "—";
 }
 
+function outputText(value: unknown) {
+  if (value === undefined || value === null) return null;
+  const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+  return text.length > 1600 ? `${text.slice(0, 1600)}…` : text;
+}
+
 /**
  * "Workflows": the workflow engine page. It shows the functions HlelaPlan serves, their triggers,
- * and the latest runs Inngest actually executed — so the engine is visible in the app itself.
+ * and the latest runs Inngest actually executed. Each run can be opened to see its steps, so the
+ * log is readable in the app without signing in to Inngest.
  */
 export function WorkflowsPage() {
   const [data, setData] = useState<WorkflowData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [openRun, setOpenRun] = useState<string | null>(null);
+  const [detail, setDetail] = useState<RunDetail | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -85,6 +111,27 @@ export function WorkflowsPage() {
     const t = setInterval(load, 15_000);
     return () => clearInterval(t);
   }, [load]);
+
+  async function toggleRun(id: string) {
+    if (openRun === id) {
+      setOpenRun(null);
+      return;
+    }
+    setOpenRun(id);
+    setDetail(null);
+    setDetailError(null);
+    setDetailLoading(true);
+    try {
+      const res = await fetch(`/api/workflows/${id}`, { cache: "no-store" });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error ?? String(res.status));
+      setDetail(json);
+    } catch (e) {
+      setDetailError(e instanceof Error ? e.message : "Couldn't load this run's steps.");
+    } finally {
+      setDetailLoading(false);
+    }
+  }
 
   if (!data) {
     return (
@@ -109,13 +156,14 @@ export function WorkflowsPage() {
               <b>{data.app.functionCount} function{data.app.functionCount === 1 ? "" : "s"}</b>
             </span>
           )}
+          <button className="btn" type="button" onClick={load}>Refresh</button>
           {data.engineUrl && (
             <a className="btn" href={data.engineUrl} target="_blank" rel="noreferrer">Open Inngest ↗</a>
           )}
         </div>
         <p className="wf-note">
-          Every autopilot check and every owner message runs here as a durable workflow. Each step is
-          recorded, retried if it fails, and can be replayed. HlelaPlan falls back to running the same
+          Every autopilot check and every owner message runs here as a durable workflow. Press{" "}
+          <b>Logs</b> on a run to see each step it executed. HlelaPlan falls back to running the same
           steps directly when the engine is off.
         </p>
         {error && <div className="banner" role="status">{error}</div>}
@@ -136,18 +184,58 @@ export function WorkflowsPage() {
           <div className="tbl-wrap">
             <table>
               <thead>
-                <tr><th>Started</th><th>Trigger</th><th>Status</th><th className="num">Took</th></tr>
+                <tr><th>Started</th><th>Trigger</th><th>Status</th><th className="num">Took</th><th></th></tr>
               </thead>
               <tbody>
                 {f.runs.length ? f.runs.map((r) => (
-                  <tr key={r.id}>
-                    <td>{at(r.startedAt ?? r.queuedAt)}</td>
-                    <td>{triggerName(r)}</td>
-                    <td><span className={`st ${statusClass(r.status)}`}>{r.status.toLowerCase()}</span></td>
-                    <td className="num">{took(r.durationMs)}</td>
-                  </tr>
+                  <Fragment key={r.id}>
+                    <tr>
+                      <td>{at(r.startedAt ?? r.queuedAt)}</td>
+                      <td>{triggerName(r)}</td>
+                      <td><span className={`st ${statusClass(r.status)}`}>{r.status.toLowerCase()}</span></td>
+                      <td className="num">{took(r.durationMs)}</td>
+                      <td className="num">
+                        <button
+                          type="button"
+                          className="wf-run-btn"
+                          aria-expanded={openRun === r.id}
+                          onClick={() => toggleRun(r.id)}
+                        >
+                          {openRun === r.id ? "Hide" : "Logs"}
+                        </button>
+                      </td>
+                    </tr>
+                    {openRun === r.id && (
+                      <tr className="wf-detail">
+                        <td colSpan={5}>
+                          {detailLoading && <p className="wf-note">Loading the run&apos;s steps…</p>}
+                          {detailError && <p className="wf-note">{detailError}</p>}
+                          {detail && (
+                            <>
+                              <ol className="wf-steps">
+                                {detail.steps.length ? detail.steps.map((s) => (
+                                  <li key={s.id}>
+                                    <span className={`st ${statusClass(s.status)}`}>{s.status.toLowerCase()}</span>
+                                    <b>{s.name}</b>
+                                    <span className="wf-step-meta">{at(s.startedAt)} · {took(s.durationMs)}</span>
+                                  </li>
+                                )) : <li><span className="wf-step-meta">The engine did not record any steps for this run.</span></li>}
+                              </ol>
+                              {outputText(detail.run.output) && (
+                                <>
+                                  <p className="wf-detail-label">What it returned</p>
+                                  <pre className="wf-output">{outputText(detail.run.output)}</pre>
+                                </>
+                              )}
+                              <p className="wf-runid">Run <span>{detail.run.id}</span></p>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 )) : (
-                  <tr><td colSpan={4} className="wf-empty">No runs yet. Jump the clock or send a message and the run shows up here.</td></tr>
+                  <tr><td colSpan={5} className="wf-empty">No runs yet. Jump the clock or send a message and the run shows up here.</td></tr>
                 )}
               </tbody>
             </table>
