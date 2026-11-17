@@ -237,7 +237,7 @@ button{font:inherit;cursor:pointer}
 .brief-quick .btn{padding:4px 10px;font-size:12.5px;border-radius:8px}
 
 /* Voice recorder: one big mic for owners who would rather talk than type */
-.voice{grid-column:1/-1;background:linear-gradient(180deg,var(--brand-soft),var(--surface) 72%);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:11px;box-shadow:inset 4px 0 0 var(--brand)}
+.voice{grid-column:1/-1;background:linear-gradient(135deg,var(--brand-soft) 0%,var(--surface) 76%);border:2px solid var(--brand);border-radius:18px;padding:18px 20px;display:flex;flex-direction:column;gap:11px;box-shadow:0 10px 24px rgba(23,71,201,.09),inset 5px 0 0 var(--brand)}
 .voice.live{border-color:var(--pop);box-shadow:inset 4px 0 0 var(--pop)}
 .voice-top{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 18px}
 .voice-kicker{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--brand)}
@@ -292,12 +292,18 @@ button{font:inherit;cursor:pointer}
 .voice-turn .btn svg{width:11px;height:11px}
 .voice-tools{display:flex;flex-wrap:wrap;gap:4px}
 .voice-tools .tool{font-family:var(--mono);font-size:10.5px;color:var(--ok);background:var(--ok-soft);border-radius:6px;padding:1px 6px}
-.voice-type{display:flex;gap:8px}
-.voice-type input{flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:9px 12px;font:inherit;font-size:15px}
-.voice-type input:focus{outline:2px solid var(--brand-soft);border-color:var(--brand)}
+.voice-type{display:flex;gap:8px;padding:5px;background:var(--surface);border:1px solid var(--line);border-radius:13px}
+.voice-type input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);border-radius:9px;padding:10px 12px;font:inherit;font-size:16px}
+.voice-type input::placeholder{color:var(--muted)}
+.voice-type input:focus{outline:2px solid var(--brand-soft);outline-offset:-2px}
 .voice-type .btn{white-space:nowrap}
+.record-examples{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:-3px}
+.record-examples span{font-size:11.5px;font-weight:750;color:var(--muted)}
+.record-examples button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 9px;font:inherit;font-size:12px}
+.record-examples button:hover{border-color:var(--brand);color:var(--brand)}
+.record-examples button:disabled{opacity:.55}
 @media (max-width:620px){
-  .voice{padding:14px}
+  .voice{padding:15px}
   .voice-stage{gap:12px}
   .voice-mic{width:76px;height:76px}
   .voice-mic svg{width:34px;height:34px}

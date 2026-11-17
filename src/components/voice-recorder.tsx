@@ -14,6 +14,8 @@ const LANGS = [
   { code: "af-ZA", label: "Afrikaans", stt: "af" },
 ];
 
+const QUICK_EXAMPLES = ["Sold 2 bread", "Received 5 cooking oil", "Sipho paid R20"];
+
 type Phase = "idle" | "starting" | "recording" | "transcribing" | "review" | "sending";
 type Turn = { who: "you" | "bot"; text: string; tools?: string[] };
 
@@ -501,9 +503,9 @@ export function VoiceRecorder({ onChanged, compact = false }: { onChanged?: () =
     <section className={`voice${compact ? " compact-recorder" : ""}${recording ? " live" : ""}`} aria-label={compact ? "Record an update" : "Talk to HlelaPlan"}>
       <header className="voice-top">
         <div className="voice-head">
-          {!compact && <span className="voice-kicker">Voice</span>}
-          <h2>{compact ? "Record an update" : "Talk to HlelaPlan"}</h2>
-          <p>{compact ? "Tell HlelaPlan what changed at the shop." : "Speak, review the words, then send your update."}</p>
+          <span className="voice-kicker">{compact ? "Quick update" : "Voice"}</span>
+          <h2>{compact ? "What changed at the shop?" : "Talk to HlelaPlan"}</h2>
+          <p>{compact ? "Tell HlelaPlan once and your records update immediately." : "Speak, review the words, then send your update."}</p>
         </div>
         {caps.tts && !compact && (
           <label className="voice-speak">
@@ -531,6 +533,14 @@ export function VoiceRecorder({ onChanged, compact = false }: { onChanged?: () =
         />
         <button type="submit" className="btn primary" disabled={!typed.trim() || busy}>{busy ? "Checking…" : "Record update"}</button>
       </form>
+      {compact && (
+        <div className="record-examples" aria-label="Example updates">
+          <span>Try:</span>
+          {QUICK_EXAMPLES.map((example) => (
+            <button key={example} type="button" onClick={() => setTyped(example)} disabled={busy}>{example}</button>
+          ))}
+        </div>
+      )}
       {compact && <p className="record-hint">Complete updates are recorded immediately. Use a full message, including quantity.</p>}
       <details className="voice-options" open={compact ? undefined : true}>
         <summary>Use a voice note</summary>
